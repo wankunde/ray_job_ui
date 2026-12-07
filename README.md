@@ -26,6 +26,10 @@ npm start
 - **Dataset**：由于当前 trace 没有显式 `dataset_id`，从
   `func_or_class_name` 和 `ReadRange` 分类推导逻辑阶段，分别展示
   `MapBatches(FastStage)`、`MapBatches(SlowStage)` 和 `ReadRange`。
+- **Schedule**：按 Ray Data Stage 和 Actor 组织调度泳道。默认展示 Actor
+  task 的 `submit` 总耗时，展开轨道后可查看
+  `deserialize_arguments`、`execute`、`store_outputs` 等生命周期阶段。
+  trace 没有 `block_id` 时只展示 Actor task 顺序，不虚构具体 batch 编号。
 
 ## 交互
 
@@ -34,7 +38,8 @@ npm start
 - 开启 Range zoom 后拖选时间段，快速放大该区间
 - 双击事件放大到对应时间范围
 - 点击事件查看 Node、worker、时间及完整 args
-- 使用 Worker / Actor / Dataset Tabs 切换聚合视角
+- 使用 Worker / Actor / Dataset / Schedule Tabs 切换聚合视角
+- 在 Schedule Tabs 中点击 Actor 轨道右侧箭头，展开或折叠任务生命周期
 - `/` 聚焦搜索，`Enter` 缩放到匹配事件，`f` 恢复完整时间范围
 - 搜索框聚焦时隐藏摘要统计，失焦后自动恢复
 - 点击 worker 右侧按钮隐藏轨道，点击 Node 左侧按钮折叠轨道

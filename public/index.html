@@ -184,6 +184,23 @@
                     </span>
                   </button>
                 </li>
+                <li class="nav-item" role="presentation">
+                  <button
+                    class="nav-link view-tab"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    data-view="schedule"
+                  >
+                    Schedule
+                    <span
+                      class="badge bg-blue-lt ms-1"
+                      id="scheduleTabCount"
+                    >
+                      0
+                    </span>
+                  </button>
+                </li>
               </ul>
 
               <div class="stat-grid" id="statGrid" aria-label="Trace statistics">
@@ -316,6 +333,49 @@
                   </div>
                 </div>
               </div>
+
+              <section
+                class="schedule-guide"
+                id="scheduleGuide"
+                aria-label="Ray Data scheduling flow"
+                hidden
+              >
+                <div class="alert alert-info schedule-guide-alert">
+                  <div class="schedule-guide-main">
+                    <div class="schedule-guide-title">
+                      <span>
+                        <i class="ti ti-route me-1"></i>
+                        Who drives execution
+                      </span>
+                      <span class="badge bg-azure-lt">
+                        Trace timing + Ray Data control flow
+                      </span>
+                    </div>
+                    <div class="schedule-flow" aria-label="调度控制链">
+                      <span>Driver / materialize()</span>
+                      <i class="ti ti-arrow-right" aria-hidden="true"></i>
+                      <span>StreamingExecutor</span>
+                      <i class="ti ti-arrow-right" aria-hidden="true"></i>
+                      <span>select_operator_to_run()</span>
+                      <i class="ti ti-arrow-right" aria-hidden="true"></i>
+                      <span>ActorPoolMapOperator</span>
+                      <i class="ti ti-arrow-right" aria-hidden="true"></i>
+                      <span>free Actor slot</span>
+                      <i class="ti ti-arrow-right" aria-hidden="true"></i>
+                      <span>actor.submit()</span>
+                    </div>
+                    <p class="schedule-guide-note mb-0">
+                      No shuffle 时，每个完成的 block 直接进入下游 operator
+                      队列；trace 没有 block_id 和队列事件，因此这里按 Actor
+                      task 顺序展示，不推断具体 batch 编号。
+                    </p>
+                  </div>
+                  <div
+                    class="schedule-stage-summary"
+                    id="scheduleStageSummary"
+                  ></div>
+                </div>
+              </section>
 
               <div class="timeline-frame">
                 <div class="ruler-row">

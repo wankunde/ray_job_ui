@@ -4,6 +4,10 @@ import {
   niceTickStep,
   parseTrace,
 } from "./trace-parser.mjs";
+import {
+  buildScheduleView,
+  deriveStageName,
+} from "./schedule-model.mjs";
 
 const PROCESS_HEADER_HEIGHT = 44;
 const MIN_ZOOM_DURATION = 10;
@@ -45,6 +49,7 @@ const refs = {
   workerTabCount: document.querySelector("#workerTabCount"),
   actorTabCount: document.querySelector("#actorTabCount"),
   datasetTabCount: document.querySelector("#datasetTabCount"),
+  scheduleTabCount: document.querySelector("#scheduleTabCount"),
   jobStat: document.querySelector("#jobStat"),
   durationStat: document.querySelector("#durationStat"),
   nodeStatLabel: document.querySelector("#nodeStatLabel"),
@@ -62,6 +67,8 @@ const refs = {
   nodeFilterControl: document.querySelector("#nodeFilterControl"),
   nodeFilter: document.querySelector("#nodeFilter"),
   eventTypeFilter: document.querySelector("#eventTypeFilter"),
+  scheduleGuide: document.querySelector("#scheduleGuide"),
+  scheduleStageSummary: document.querySelector("#scheduleStageSummary"),
   trackCount: document.querySelector("#trackCount"),
   trackSidebar: document.querySelector("#trackSidebar"),
   trackLabels: document.querySelector("#trackLabels"),
@@ -89,9 +96,11 @@ const state = {
   viewMode: "worker",
   view: { start: 0, end: 1 },
   selectedId: null,
+  selectedEvent: null,
   hoveredId: null,
   hiddenTracks: new Set(),
   collapsedProcesses: new Set(),
+  expandedScheduleTracks: new Set(),
   matchedIds: null,
   rows: [],
   hits: [],
@@ -133,23 +142,6 @@ function formatBytes(bytes) {
   return `${value.toFixed(value >= 10 || exponent === 0 ? 0 : 1)} ${
     units[exponent]
   }`;
-}
-
-function deriveDatasetStage(event) {
-  const functionName = String(
-    event.args?.func_or_class_name || event.name || "",
-  );
-
-  if (event.category === "task::ReadRange" || functionName === "_map_task") {
-    return "ReadRange";
-  }
-
-  const mapBatchMatch = functionName.match(/MapBatches\(([^)]+)\)/);
-  if (mapBatchMatch) {
-    return `MapBatches(${mapBatchMatch[1]})`;
-  }
-
-  return functionName || event.category || "Uncategorized";
 }
 
 function packEvents(events) {
@@ -210,7 +202,7 @@ function buildAlternativeViews(analysis) {
     }
     actors.get(actorId).push(event);
 
-    const stage = deriveDatasetStage(event);
+    const stage = deriveStageName(event);
     if (!datasets.has(stage)) {
       datasets.set(stage, []);
     }
@@ -229,7 +221,7 @@ function buildAlternativeViews(analysis) {
     })
     .map(([actorId, events], index) => {
       const packed = packEvents(events);
-      const stages = [...new Set(events.map(deriveDatasetStage))];
+      const stages = [...new Set(events.map(deriveStageName))];
       const nodes = [...new Set(events.map((event) => event.pid))];
       const unassigned = actorId === "__unassigned__";
 
@@ -321,6 +313,7 @@ function buildAlternativeViews(analysis) {
       secondValue: taskCount(analysis.events),
       tabCount: datasetTracks.length,
     },
+    schedule: buildScheduleView(analysis),
   };
 }
 
@@ -333,6 +326,9 @@ function activeGroups() {
   }
   if (state.viewMode === "dataset") {
     return state.alternativeViews.dataset.groups;
+  }
+  if (state.viewMode === "schedule") {
+    return state.alternativeViews.schedule.groups;
   }
   return state.analysis.processes;
 }
@@ -487,6 +483,22 @@ function filterVisibleEvents(events) {
   return events.filter((event) => event.name === eventType);
 }
 
+function displayTrack(track) {
+  if (
+    state.viewMode !== "schedule" ||
+    !track.expandable ||
+    !state.expandedScheduleTracks.has(track.key)
+  ) {
+    return track;
+  }
+
+  return {
+    ...track,
+    events: track.expandedEvents,
+    height: track.expandedHeight,
+  };
+}
+
 function buildRows() {
   if (!state.analysis) {
     return [];
@@ -512,11 +524,12 @@ function buildRows() {
     }
 
     for (const track of process.tracks) {
+      const visibleTrack = displayTrack(track);
       rows.push({
         type: "track",
         process,
-        track,
-        height: track.height,
+        track: visibleTrack,
+        height: visibleTrack.height,
       });
     }
   }
@@ -609,6 +622,36 @@ function createTrackLabels() {
 
     copy.append(name, meta);
 
+    let expandToggle = null;
+    if (state.viewMode === "schedule" && row.track.expandable) {
+      const expanded = state.expandedScheduleTracks.has(row.track.key);
+      expandToggle = document.createElement("button");
+      expandToggle.className =
+        "btn btn-sm btn-icon btn-ghost-secondary track-toggle";
+      expandToggle.type = "button";
+      expandToggle.replaceChildren(
+        createIcon(
+          expanded ? "ti ti-chevron-down" : "ti ti-chevron-right",
+        ),
+      );
+      expandToggle.title = expanded
+        ? "折叠任务阶段"
+        : "展开任务阶段";
+      expandToggle.setAttribute("aria-label", expandToggle.title);
+      expandToggle.setAttribute(
+        "aria-expanded",
+        String(expanded),
+      );
+      expandToggle.addEventListener("click", () => {
+        if (state.expandedScheduleTracks.has(row.track.key)) {
+          state.expandedScheduleTracks.delete(row.track.key);
+        } else {
+          state.expandedScheduleTracks.add(row.track.key);
+        }
+        queueRender(true);
+      });
+    }
+
     const toggle = document.createElement("button");
     toggle.className =
       "btn btn-sm btn-icon btn-ghost-secondary track-toggle";
@@ -627,7 +670,11 @@ function createTrackLabels() {
       queueRender(true);
     });
 
-    element.append(copy, toggle);
+    if (expandToggle) {
+      element.append(copy, expandToggle, toggle);
+    } else {
+      element.append(copy, toggle);
+    }
     refs.trackLabels.append(element);
   }
 }
@@ -811,7 +858,11 @@ function drawEventLabel(context, event, x, y, width, height, matching) {
     : "rgba(255, 255, 255, 0.45)";
   context.font = "9px Inter, sans-serif";
   context.textBaseline = "middle";
-  context.fillText(event.name, x + 6, y + height / 2 + 0.5);
+  context.fillText(
+    event.displayName || event.name,
+    x + 6,
+    y + height / 2 + 0.5,
+  );
   context.restore();
 }
 
@@ -1154,16 +1205,23 @@ function showTooltip(event, clientX, clientY) {
   refs.tooltip.replaceChildren();
 
   const title = document.createElement("strong");
-  setText(title, event.name);
+  setText(title, event.displayName || event.name);
 
   const category = document.createElement("span");
   setText(category, `${event.category} · ${formatDuration(event.duration)}`);
   category.style.display = "block";
 
   const context = document.createElement("span");
+  const scheduleContext = event.scheduleMeta
+    ? ` · ${event.scheduleMeta.stageName} · ${
+        event.scheduleMeta.taskOrdinal
+          ? `task #${event.scheduleMeta.taskOrdinal}`
+          : event.scheduleMeta.taskKind
+      }`
+    : "";
   setText(
     context,
-    `${event.fileName || ""} · pid ${event.pid} · tid ${event.tid}`,
+    `${event.fileName || ""} · pid ${event.pid} · tid ${event.tid}${scheduleContext}`,
   );
   context.style.display = "block";
 
@@ -1200,9 +1258,9 @@ function addDetailRow(container, term, description, useCode = true) {
 }
 
 function renderDetails() {
-  const selected = state.analysis?.events.find(
-    (event) => event.id === state.selectedId,
-  );
+  const selected =
+    state.selectedEvent ||
+    state.analysis?.events.find((event) => event.id === state.selectedId);
 
   if (!selected) {
     refs.detailEmpty.hidden = false;
@@ -1213,7 +1271,7 @@ function renderDetails() {
   refs.detailEmpty.hidden = true;
   refs.detailContent.hidden = false;
   refs.detailSwatch.style.background = selected.color;
-  setText(refs.detailName, selected.name);
+  setText(refs.detailName, selected.displayName || selected.name);
 
   refs.detailGrid.replaceChildren();
   const process = state.analysis.processes.find(
@@ -1224,6 +1282,35 @@ function renderDetails() {
   );
   const relativeStart = selected.start - state.analysis.start;
   const relativeEnd = selected.end - state.analysis.start;
+
+  if (selected.scheduleMeta) {
+    const meta = selected.scheduleMeta;
+    addDetailRow(refs.detailGrid, "Stage", meta.stageName);
+    addDetailRow(refs.detailGrid, "Schedule track", meta.trackLabel);
+    addDetailRow(
+      refs.detailGrid,
+      "Actor task",
+      meta.taskOrdinal ? `#${meta.taskOrdinal}` : meta.taskKind,
+    );
+    addDetailRow(
+      refs.detailGrid,
+      "Task phase",
+      meta.phase || meta.taskKind,
+    );
+    addDetailRow(refs.detailGrid, "Task ID", meta.taskId);
+    addDetailRow(
+      refs.detailGrid,
+      "Trace completeness",
+      meta.complete ? "Complete lifecycle" : "Partial lifecycle",
+    );
+    if (meta.derived) {
+      addDetailRow(
+        refs.detailGrid,
+        "Evidence",
+        "Derived from the available lifecycle spans",
+      );
+    }
+  }
 
   addDetailRow(refs.detailGrid, "Category", selected.category);
   addDetailRow(
@@ -1259,7 +1346,7 @@ function renderDetails() {
   addDetailRow(
     refs.detailGrid,
     "Dataset",
-    deriveDatasetStage(selected),
+    deriveStageName(selected),
   );
   addDetailRow(
     refs.detailGrid,
@@ -1279,8 +1366,9 @@ function renderDetails() {
   }
 }
 
-function selectEvent(eventId) {
-  state.selectedId = eventId;
+function selectEvent(event) {
+  state.selectedEvent = event || null;
+  state.selectedId = event?.id || null;
   renderDetails();
   queueRender();
 }
@@ -1434,7 +1522,7 @@ function handleTimelinePointerUp(event) {
   }
 
   if (!drag.moved) {
-    selectEvent(drag.hit?.event.id || null);
+    selectEvent(drag.hit?.event || null);
   }
 }
 
@@ -1613,6 +1701,8 @@ function updateViewChrome() {
   const workerMode = state.viewMode === "worker";
   refs.nodeFilterControl.hidden = !workerMode;
   refs.nodeFilter.disabled = !state.analysis || !workerMode;
+  refs.scheduleGuide.hidden =
+    state.viewMode !== "schedule" || !state.analysis;
 
   if (!state.analysis || !state.alternativeViews) {
     return;
@@ -1628,16 +1718,52 @@ function updateViewChrome() {
   setText(refs.summaryWorkers, activeView.secondValue);
   setText(refs.nodeStat, activeView.firstValue);
   setText(refs.workerStat, activeView.secondValue);
+
+  if (state.viewMode === "schedule") {
+    refs.scheduleStageSummary.replaceChildren();
+
+    for (const stage of activeView.summaries) {
+      const chip = document.createElement("span");
+      chip.className = "badge schedule-stage-chip";
+      chip.style.setProperty("--schedule-stage-color", stage.color);
+      chip.title = `${stage.name} · ${stage.actorCount} actors · ${
+        stage.taskCount
+      } tasks · ${stage.completeTaskCount} complete`;
+
+      const dot = document.createElement("span");
+      dot.className = "schedule-stage-dot";
+
+      const name = document.createElement("strong");
+      setText(name, stage.name);
+
+      const count = document.createElement("span");
+      setText(
+        count,
+        `${
+          stage.actorCount
+            ? `${stage.actorCount} actor${stage.actorCount === 1 ? "" : "s"} · `
+            : ""
+        }${stage.taskCount} tasks`,
+      );
+
+      chip.append(dot, name, count);
+      refs.scheduleStageSummary.append(chip);
+    }
+  }
 }
 
 function setViewMode(mode) {
-  if (!state.analysis || !["worker", "actor", "dataset"].includes(mode)) {
+  if (
+    !state.analysis ||
+    !["worker", "actor", "dataset", "schedule"].includes(mode)
+  ) {
     return;
   }
 
   state.viewMode = mode;
   state.hiddenTracks = new Set();
   state.collapsedProcesses = new Set();
+  state.expandedScheduleTracks = new Set();
   refs.timelineScroll.scrollTop = 0;
   refs.timelineScroll.scrollLeft = 0;
   refs.trackSidebar.scrollTop = 0;
@@ -1709,6 +1835,7 @@ function updateSummary() {
   setText(refs.workerTabCount, state.alternativeViews.worker.tabCount);
   setText(refs.actorTabCount, state.alternativeViews.actor.tabCount);
   setText(refs.datasetTabCount, state.alternativeViews.dataset.tabCount);
+  setText(refs.scheduleTabCount, state.alternativeViews.schedule.tabCount);
   updateViewChrome();
 
   refs.eventMix.replaceChildren();
@@ -1735,9 +1862,11 @@ function updateSummary() {
 function resetTraceUi() {
   state.viewMode = "worker";
   state.selectedId = null;
+  state.selectedEvent = null;
   state.hoveredId = null;
   state.hiddenTracks = new Set();
   state.collapsedProcesses = new Set();
+  state.expandedScheduleTracks = new Set();
   state.matchedIds = null;
   state.rangeZoomActive = false;
   state.rangeDrag = null;
@@ -1940,7 +2069,7 @@ refs.timelineCanvas.addEventListener("pointerleave", () => {
 refs.timelineCanvas.addEventListener("dblclick", (event) => {
   const hit = findHit(event.clientX, event.clientY);
   if (hit) {
-    selectEvent(hit.event.id);
+    selectEvent(hit.event);
     zoomToEvent(hit.event);
   }
 });
