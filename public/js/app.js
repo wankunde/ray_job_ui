@@ -1438,32 +1438,6 @@ function handleTimelinePointerUp(event) {
   }
 }
 
-function handleTimelineWheel(event) {
-  if (!state.analysis) {
-    return;
-  }
-  event.preventDefault();
-
-  if (event.shiftKey) {
-    const width = Math.max(1, refs.timelineCanvas.clientWidth);
-    const deltaTime = (event.deltaY / width) * viewDuration();
-    state.view = clampView({
-      start: state.view.start + deltaTime,
-      end: state.view.end + deltaTime,
-    });
-  } else {
-    const rectangle = refs.timelineCanvas.getBoundingClientRect();
-    const ratio = clamp(
-      (event.clientX - rectangle.left) / Math.max(1, rectangle.width),
-      0,
-      1,
-    );
-    zoomAt(event.deltaY > 0 ? 1.15 : 0.87, ratio);
-  }
-
-  queueRender();
-}
-
 function minimapPointerPosition(event) {
   const rectangle = refs.minimapCanvas.getBoundingClientRect();
   const x = clamp(event.clientX - rectangle.left, 0, rectangle.width);
@@ -1962,9 +1936,6 @@ refs.timelineCanvas.addEventListener("pointerleave", () => {
     hideTooltip();
     queueRender();
   }
-});
-refs.timelineCanvas.addEventListener("wheel", handleTimelineWheel, {
-  passive: false,
 });
 refs.timelineCanvas.addEventListener("dblclick", (event) => {
   const hit = findHit(event.clientX, event.clientY);
