@@ -5,6 +5,7 @@ import { parseTrace } from "../public/js/trace-parser.mjs";
 import {
   buildScheduleView,
   filterScheduleViewByStages,
+  trackHasActivityInRange,
 } from "../public/js/schedule-model.mjs";
 
 function event({
@@ -314,4 +315,24 @@ test("filters schedule groups by one or more selected stages", () => {
     filterScheduleViewByStages(schedule, []),
     schedule,
   );
+});
+
+test("detects whether an actor track has activity in the selected range", () => {
+  const analysis = parseTrace(
+    actorTask({
+      actorId: "fast-a",
+      taskId: "fast-a-1",
+      start: 100,
+      duration: 50,
+      stage: "FastStage",
+      tid: 0,
+    }),
+  );
+  const schedule = buildScheduleView(analysis);
+  const track = schedule.groups[0].tracks[0];
+
+  assert.equal(trackHasActivityInRange(track, 90, 160), true);
+  assert.equal(trackHasActivityInRange(track, 150, 220), true);
+  assert.equal(trackHasActivityInRange(track, 151, 220), false);
+  assert.equal(trackHasActivityInRange(track, 0, 99), false);
 });

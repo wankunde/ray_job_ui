@@ -175,6 +175,12 @@ export function resolveStageName(event, assignments) {
   return deriveStageName(event);
 }
 
+export function trackHasActivityInRange(track, start, end) {
+  return track.events.some(
+    (event) => event.end >= start && event.start <= end,
+  );
+}
+
 function phaseLabel(phase) {
   if (phase === "deserialize") {
     return "Deserialize";

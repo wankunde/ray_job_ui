@@ -1,0 +1,4 @@
+node_modules/
+.playwright-mcp/
+timeline-test.json
+.DS_Store

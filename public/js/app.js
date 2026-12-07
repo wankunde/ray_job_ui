@@ -10,6 +10,7 @@ import {
   deriveStageName,
   filterScheduleViewByStages,
   resolveStageName,
+  trackHasActivityInRange,
 } from "./schedule-model.mjs";
 
 const PROCESS_HEADER_HEIGHT = 44;
@@ -50,7 +51,6 @@ const refs = {
   viewTabs: [...document.querySelectorAll(".view-tab")],
   statGrid: document.querySelector("#statGrid"),
   workerTabCount: document.querySelector("#workerTabCount"),
-  actorTabCount: document.querySelector("#actorTabCount"),
   datasetTabCount: document.querySelector("#datasetTabCount"),
   scheduleTabCount: document.querySelector("#scheduleTabCount"),
   jobStat: document.querySelector("#jobStat"),
@@ -99,7 +99,7 @@ const refs = {
 const state = {
   analysis: null,
   alternativeViews: null,
-  viewMode: "worker",
+  viewMode: "schedule",
   view: { start: 0, end: 1 },
   selectedId: null,
   selectedEvent: null,
@@ -197,7 +197,6 @@ function taskCount(events) {
 }
 
 function buildAlternativeViews(analysis) {
-  const actors = new Map();
   const datasets = new Map();
   const stageAssignments = buildStageAssignments(analysis.events);
 
@@ -206,53 +205,12 @@ function buildAlternativeViews(analysis) {
   }
 
   for (const event of analysis.events) {
-    const actorId = event.args?.actor_id
-      ? String(event.args.actor_id)
-      : "__unassigned__";
-    if (!actors.has(actorId)) {
-      actors.set(actorId, []);
-    }
-    actors.get(actorId).push(event);
-
     const stage = event.stageName;
     if (!datasets.has(stage)) {
       datasets.set(stage, []);
     }
     datasets.get(stage).push(event);
   }
-
-  const actorTracks = [...actors.entries()]
-    .sort(([left], [right]) => {
-      if (left === "__unassigned__") {
-        return 1;
-      }
-      if (right === "__unassigned__") {
-        return -1;
-      }
-      return left.localeCompare(right);
-    })
-    .map(([actorId, events], index) => {
-      const packed = packEvents(events);
-      const stages = [...new Set(events.map((event) => event.stageName))];
-      const nodes = [...new Set(events.map((event) => event.pid))];
-      const unassigned = actorId === "__unassigned__";
-
-      return {
-        key: `actor:${actorId}`,
-        pid: "actor-view",
-        tid: index,
-        name: unassigned ? "No actor_id" : `actor:${actorId}`,
-        fullName: unassigned
-          ? "Unassigned map tasks (actor_id is null)"
-          : `actor:${actorId}`,
-        description: `${stages.join(", ")} · ${taskCount(
-          events,
-        )} tasks · ${events.length} events · ${nodes.length} nodes`,
-        events: packed.events,
-        maxDepth: packed.maxDepth,
-        height: packed.height,
-      };
-    });
 
   const datasetTracks = [...datasets.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
@@ -289,26 +247,6 @@ function buildAlternativeViews(analysis) {
       secondValue: analysis.summary.trackCount,
       tabCount: analysis.summary.trackCount,
     },
-    actor: {
-      groups: [
-        {
-          pid: "actor-view",
-          badge: String(actorTracks.length),
-          name: "Actors",
-          tracks: actorTracks,
-        },
-      ],
-      hint: "Grouped by actor_id",
-      firstLabel: "Actors",
-      firstValue: actorTracks.filter(
-        (track) => track.name !== "No actor_id",
-      ).length,
-      secondLabel: "Tasks",
-      secondValue: taskCount(analysis.events),
-      tabCount: actorTracks.filter(
-        (track) => track.name !== "No actor_id",
-      ).length,
-    },
     dataset: {
       groups: [
         {
@@ -332,9 +270,6 @@ function buildAlternativeViews(analysis) {
 function activeGroups() {
   if (!state.analysis || !state.alternativeViews) {
     return [];
-  }
-  if (state.viewMode === "actor") {
-    return state.alternativeViews.actor.groups;
   }
   if (state.viewMode === "dataset") {
     return state.alternativeViews.dataset.groups;
@@ -551,6 +486,13 @@ function buildRows() {
     }
 
     for (const track of process.tracks) {
+      if (
+        state.viewMode === "schedule" &&
+        track.actorId &&
+        !trackHasActivityInRange(track, state.view.start, state.view.end)
+      ) {
+        continue;
+      }
       const visibleTrack = displayTrack(track);
       rows.push({
         type: "track",
@@ -1962,7 +1904,7 @@ function clearScheduleStageFilter() {
 function setViewMode(mode) {
   if (
     !state.analysis ||
-    !["worker", "actor", "dataset", "schedule"].includes(mode)
+    !["schedule", "worker", "dataset"].includes(mode)
   ) {
     return;
   }
@@ -2044,7 +1986,6 @@ function updateSummary() {
   setText(refs.durationStat, formatDuration(analysis.duration, { compact: true }));
   setText(refs.eventStat, analysis.summary.eventCount);
   setText(refs.workerTabCount, state.alternativeViews.worker.tabCount);
-  setText(refs.actorTabCount, state.alternativeViews.actor.tabCount);
   setText(refs.datasetTabCount, state.alternativeViews.dataset.tabCount);
   setText(refs.scheduleTabCount, state.alternativeViews.schedule.tabCount);
   updateViewChrome();
@@ -2071,12 +2012,14 @@ function updateSummary() {
 }
 
 function resetTraceUi() {
-  state.viewMode = "worker";
+  state.viewMode = "schedule";
   state.selectedId = null;
   state.selectedEvent = null;
   state.hoveredId = null;
   state.hiddenTracks = new Set();
-  state.collapsedProcesses = new Set();
+  state.collapsedProcesses = new Set(
+    state.alternativeViews.schedule.groups.map((group) => group.pid),
+  );
   state.expandedScheduleTracks = new Set();
   state.selectedScheduleStages = new Set();
   state.matchedIds = null;
