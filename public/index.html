@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="zh-CN" data-bs-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="A local Chrome Trace and Ray job timeline viewer."
+    />
+    <title>Ray Job Timeline</title>
+    <link
+      rel="stylesheet"
+      href="/vendor/tabler/css/tabler.min.css"
+    />
+    <link
+      rel="stylesheet"
+      href="/vendor/tabler-icons/tabler-icons.min.css"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body class="antialiased">
+    <div class="app-shell">
+      <main class="workspace">
+        <section
+          class="card summary-popover shadow-lg"
+          id="summaryPopover"
+          role="dialog"
+          aria-labelledby="summaryTitle"
+          hidden
+        >
+          <div class="card-header summary-popover-header">
+            <div>
+              <div class="page-pretitle">Current trace</div>
+              <h2 class="card-title mb-0" id="summaryTitle">Trace summary</h2>
+            </div>
+            <button
+              class="btn btn-sm btn-icon btn-ghost-secondary"
+              id="summaryCloseButton"
+              type="button"
+              aria-label="关闭 Trace summary"
+            >
+              <i class="ti ti-x"></i>
+            </button>
+          </div>
+          <div class="card-body">
+            <div class="summary-file" id="summaryFileName">尚未加载 trace</div>
+            <div class="summary-file-meta" id="summaryFileMeta">
+              选择或拖入 Chrome Trace JSON 文件
+            </div>
+
+            <div class="row row-cards row-deck g-2 popover-summary-grid">
+              <div class="col-6">
+                <div class="card card-sm summary-stat">
+                  <div class="card-body">
+                    <div class="subheader">Job</div>
+                    <div class="summary-value" id="summaryJob">—</div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="card card-sm summary-stat">
+                  <div class="card-body">
+                    <div class="subheader">Duration</div>
+                    <div class="summary-value" id="summaryDuration">—</div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="card card-sm summary-stat">
+                  <div class="card-body">
+                    <div class="subheader" id="summaryNodesLabel">Nodes</div>
+                    <div class="summary-value" id="summaryNodes">—</div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="card card-sm summary-stat">
+                  <div class="card-body">
+                    <div class="subheader" id="summaryWorkersLabel">
+                      Workers
+                    </div>
+                    <div class="summary-value" id="summaryWorkers">—</div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-12">
+                <div class="card card-sm summary-stat">
+                  <div class="card-body">
+                    <div class="subheader">Events</div>
+                    <div class="summary-value" id="summaryEvents">—</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <section class="summary-mix-section" id="eventMixSection" hidden>
+              <div class="subheader mt-3 mb-2">Event mix</div>
+              <div class="event-mix" id="eventMix"></div>
+            </section>
+
+            <p class="summary-note">
+              Trace 文件仅由浏览器读取，不会上传或写入服务器。
+            </p>
+          </div>
+        </section>
+
+        <section class="timeline-page">
+          <div class="container-fluid">
+            <header class="page-header">
+              <a class="brand-link" href="/">
+                <span class="brand-mark" aria-hidden="true">
+                  <i class="ti ti-activity"></i>
+                </span>
+                <span class="brand-copy">
+                  <strong>Ray Trace</strong>
+                  <small>Chrome trace viewer</small>
+                </span>
+              </a>
+
+              <div class="timeline-heading">
+                <label class="search-box title-search">
+                  <i class="ti ti-search search-glyph" aria-hidden="true"></i>
+                  <input
+                    class="form-control"
+                    id="searchInput"
+                    type="search"
+                    autocomplete="off"
+                    placeholder="Search event, category, task or actor"
+                    aria-label="搜索事件"
+                  />
+                  <kbd class="search-shortcut">/</kbd>
+                </label>
+                <div
+                  class="search-result"
+                  id="searchResult"
+                  aria-live="polite"
+                ></div>
+              </div>
+
+              <ul
+                class="nav nav-tabs view-tabs"
+                role="tablist"
+                aria-label="Timeline views"
+              >
+                <li class="nav-item" role="presentation">
+                  <button
+                    class="nav-link view-tab active"
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    data-view="worker"
+                  >
+                    Worker
+                    <span class="badge bg-blue-lt ms-1" id="workerTabCount">
+                      0
+                    </span>
+                  </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                  <button
+                    class="nav-link view-tab"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    data-view="actor"
+                  >
+                    Actor
+                    <span class="badge bg-blue-lt ms-1" id="actorTabCount">
+                      0
+                    </span>
+                  </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                  <button
+                    class="nav-link view-tab"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    data-view="dataset"
+                  >
+                    Dataset
+                    <span class="badge bg-blue-lt ms-1" id="datasetTabCount">
+                      0
+                    </span>
+                  </button>
+                </li>
+              </ul>
+
+              <div class="stat-grid" id="statGrid" aria-label="Trace statistics">
+                <article class="card card-sm stat-card">
+                  <div class="card-body">
+                    <div class="subheader">Job ID</div>
+                    <strong id="jobStat">—</strong>
+                  </div>
+                </article>
+                <article class="card card-sm stat-card">
+                  <div class="card-body">
+                    <div class="subheader">Duration</div>
+                    <strong id="durationStat">—</strong>
+                  </div>
+                </article>
+                <article class="card card-sm stat-card">
+                  <div class="card-body">
+                    <div class="subheader" id="nodeStatLabel">Nodes</div>
+                    <strong id="nodeStat">—</strong>
+                  </div>
+                </article>
+                <article class="card card-sm stat-card">
+                  <div class="card-body">
+                    <div class="subheader" id="workerStatLabel">Workers</div>
+                    <strong id="workerStat">—</strong>
+                  </div>
+                </article>
+                <article class="card card-sm stat-card">
+                  <div class="card-body">
+                    <div class="subheader">Events</div>
+                    <strong id="eventStat">—</strong>
+                  </div>
+                </article>
+              </div>
+
+              <div class="header-actions">
+                <button
+                  class="btn btn-outline-secondary summary-button"
+                  id="summaryButton"
+                  type="button"
+                  aria-expanded="false"
+                  aria-controls="summaryPopover"
+                >
+                  <i class="ti ti-report-analytics me-1"></i>
+                  Trace summary
+                </button>
+                <button
+                  class="btn btn-primary header-upload"
+                  id="headerUploadButton"
+                  type="button"
+                >
+                  <i class="ti ti-upload me-1"></i>
+                  Open trace
+                </button>
+              </div>
+            </header>
+
+            <section class="card timeline-card" id="timelineCard">
+              <div class="card-header timeline-toolbar">
+                <div class="toolbar-group">
+                  <div class="btn-group btn-group-sm" role="group">
+                    <button
+                      class="btn btn-outline-secondary tool-button"
+                      id="fitButton"
+                      type="button"
+                    >
+                      <i class="ti ti-zoom-scan me-1"></i>
+                      Fit
+                    </button>
+                    <button
+                      class="btn btn-outline-secondary tool-button"
+                      id="rangeZoomButton"
+                      type="button"
+                      aria-pressed="false"
+                      title="拖拽选择时间段并放大"
+                    >
+                      <i class="ti ti-selection me-1"></i>
+                      Range zoom
+                    </button>
+                  </div>
+                  <div class="btn-group btn-group-sm" role="group">
+                    <button
+                      class="btn btn-icon btn-outline-secondary tool-icon"
+                      id="zoomOutButton"
+                      type="button"
+                      aria-label="缩小"
+                      title="缩小"
+                    >
+                      <i class="ti ti-minus"></i>
+                    </button>
+                    <button
+                      class="btn btn-icon btn-outline-secondary tool-icon"
+                      id="zoomInButton"
+                      type="button"
+                      aria-label="放大"
+                      title="放大"
+                    >
+                      <i class="ti ti-plus"></i>
+                    </button>
+                  </div>
+                  <output class="view-window" id="viewWindow">—</output>
+                </div>
+
+                <div class="toolbar-group toolbar-filters">
+                  <span class="view-hint" id="viewHint">
+                    By Node / worker
+                  </span>
+                  <div
+                    class="input-group input-group-sm select-control"
+                    id="nodeFilterControl"
+                  >
+                    <span class="input-group-text">Node</span>
+                    <select
+                      class="form-select"
+                      id="nodeFilter"
+                      disabled
+                    >
+                      <option value="all">All nodes</option>
+                    </select>
+                  </div>
+                  <div class="input-group input-group-sm select-control">
+                    <span class="input-group-text">Event</span>
+                    <select
+                      class="form-select"
+                      id="eventTypeFilter"
+                      disabled
+                    >
+                      <option value="all">All events</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="timeline-frame">
+                <div class="ruler-row">
+                  <div class="ruler-corner">
+                    <span>Tracks</span>
+                    <span class="badge bg-secondary-lt" id="trackCount">0</span>
+                  </div>
+                  <div class="ruler-wrap">
+                    <canvas id="rulerCanvas" aria-hidden="true"></canvas>
+                  </div>
+                </div>
+
+                <div class="timeline-body">
+                  <div class="track-sidebar" id="trackSidebar">
+                    <div id="trackLabels" class="track-labels"></div>
+                  </div>
+                  <div class="timeline-scroll" id="timelineScroll">
+                    <canvas
+                      id="timelineCanvas"
+                      tabindex="0"
+                      aria-label="Trace event timeline"
+                    ></canvas>
+                  </div>
+                </div>
+
+                <div class="minimap-row">
+                  <div class="minimap-label">Overview</div>
+                  <div class="minimap-wrap">
+                    <canvas
+                      id="minimapCanvas"
+                      aria-label="Trace overview minimap"
+                    ></canvas>
+                  </div>
+                </div>
+              </div>
+
+              <div class="empty-state" id="emptyState">
+                <div class="empty-illustration" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+                <h2 class="empty-title">Open a trace to inspect the timeline</h2>
+                <p class="empty-subtitle text-secondary">
+                  选择本地的 Chrome Trace JSON。文件会直接在当前浏览器中解析。
+                </p>
+                <button
+                  class="btn btn-primary mt-3"
+                  id="emptyUploadButton"
+                  type="button"
+                >
+                  <i class="ti ti-folder-open me-1"></i>
+                  Choose trace file
+                </button>
+              </div>
+
+              <div class="drop-overlay" id="dropOverlay" hidden>
+                <div class="card shadow-lg">
+                  <div class="card-body text-center">
+                    <i class="ti ti-file-upload empty-drop-icon"></i>
+                    <strong class="d-block mt-2">Drop trace JSON</strong>
+                    <span class="text-secondary">
+                      Release to load the timeline
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <div
+              class="panel-resizer"
+              id="panelResizer"
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="调整时间轴和 Current Selection 高度"
+              aria-valuemin="100"
+              aria-valuemax="500"
+              aria-valuenow="190"
+              tabindex="0"
+              title="拖动调整高度；双击恢复默认高度"
+            >
+              <span class="panel-resizer-grip" aria-hidden="true"></span>
+            </div>
+
+            <section class="card detail-panel" id="detailPanel">
+              <div class="card-header detail-tabs">
+                <div class="nav nav-tabs card-header-tabs">
+                  <span class="nav-link active detail-tab">
+                    <i class="ti ti-list-details me-1"></i>
+                    Current Selection
+                  </span>
+                </div>
+                <span class="detail-hint ms-auto">
+                  Click a slice for details
+                </span>
+              </div>
+              <div class="card-body detail-empty" id="detailEmpty">
+                <div class="detail-empty-icon" aria-hidden="true">
+                  <i class="ti ti-pointer-search"></i>
+                </div>
+                <div>
+                  <strong>No event selected</strong>
+                  <p class="text-secondary mb-0">
+                    Click a timeline slice to inspect its duration, Node, worker
+                    and arguments.
+                  </p>
+                </div>
+              </div>
+              <div class="detail-content" id="detailContent" hidden>
+                <div class="detail-main">
+                  <div class="detail-title-row">
+                    <span class="event-swatch" id="detailSwatch"></span>
+                    <h2 id="detailName">—</h2>
+                  </div>
+                  <dl class="detail-grid" id="detailGrid"></dl>
+                </div>
+                <div class="argument-panel">
+                  <h3>Arguments</h3>
+                  <dl class="argument-grid" id="argumentGrid"></dl>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <input
+      id="fileInput"
+      type="file"
+      accept=".json,application/json"
+      hidden
+    />
+
+    <div
+      class="trace-tooltip"
+      id="tooltip"
+      role="tooltip"
+      hidden
+    ></div>
+    <div
+      class="toast show trace-toast"
+      id="toast"
+      role="status"
+      aria-live="polite"
+      hidden
+    ></div>
+
+    <script src="/vendor/tabler/js/tabler.min.js" defer></script>
+    <script type="module" src="/js/app.js"></script>
+  </body>
+</html>

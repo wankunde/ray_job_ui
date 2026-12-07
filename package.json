@@ -1,0 +1,19 @@
+{
+  "name": "ray-job-ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A local Ray/Chrome trace timeline viewer inspired by Perfetto.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@tabler/core": "^1.8.1",
+    "@tabler/icons-webfont": "^3.55.0",
+    "express": "^5.1.0"
+  }
+}
