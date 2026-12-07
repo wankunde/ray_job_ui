@@ -950,6 +950,11 @@ body.panel-resizing * {
   flex-direction: column;
 }
 
+.detail-panel[hidden],
+.panel-resizer[hidden] {
+  display: none !important;
+}
+
 .detail-tabs {
   min-height: 36px;
   padding: 0 12px;
@@ -969,6 +974,13 @@ body.panel-resizing * {
 .detail-hint {
   color: var(--tblr-secondary);
   font-size: 9px;
+}
+
+.detail-close {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font-size: 13px;
 }
 
 .detail-empty {

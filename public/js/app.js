@@ -83,6 +83,7 @@ const refs = {
   dropOverlay: document.querySelector("#dropOverlay"),
   detailPanel: document.querySelector("#detailPanel"),
   panelResizer: document.querySelector("#panelResizer"),
+  detailCloseButton: document.querySelector("#detailCloseButton"),
   detailEmpty: document.querySelector("#detailEmpty"),
   detailContent: document.querySelector("#detailContent"),
   detailSwatch: document.querySelector("#detailSwatch"),
@@ -1300,11 +1301,15 @@ function renderDetails() {
     state.analysis?.events.find((event) => event.id === state.selectedId);
 
   if (!selected) {
-    refs.detailEmpty.hidden = false;
+    refs.detailPanel.hidden = true;
+    refs.panelResizer.hidden = true;
+    refs.detailEmpty.hidden = true;
     refs.detailContent.hidden = true;
     return;
   }
 
+  refs.detailPanel.hidden = false;
+  refs.panelResizer.hidden = false;
   refs.detailEmpty.hidden = true;
   refs.detailContent.hidden = false;
   refs.detailSwatch.style.background = selected.color;
@@ -1687,7 +1692,10 @@ function handleOverviewPointerCancel(event) {
 }
 
 function panelResizeEnabled() {
-  return window.matchMedia("(min-width: 701px)").matches;
+  return (
+    !refs.detailPanel.hidden &&
+    window.matchMedia("(min-width: 701px)").matches
+  );
 }
 
 function handlePanelPointerDown(event) {
@@ -2152,6 +2160,9 @@ refs.summaryButton.addEventListener("click", () => {
 refs.summaryCloseButton.addEventListener("click", () => {
   setSummaryOpen(false);
   refs.summaryButton.focus({ preventScroll: true });
+});
+refs.detailCloseButton.addEventListener("click", () => {
+  selectEvent(null);
 });
 
 document.addEventListener("pointerdown", (event) => {

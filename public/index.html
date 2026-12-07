@@ -460,11 +460,12 @@
               aria-valuenow="190"
               tabindex="0"
               title="拖动调整高度；双击恢复默认高度"
+              hidden
             >
               <span class="panel-resizer-grip" aria-hidden="true"></span>
             </div>
 
-            <section class="card detail-panel" id="detailPanel">
+            <section class="card detail-panel" id="detailPanel" hidden>
               <div class="card-header detail-tabs">
                 <div class="nav nav-tabs card-header-tabs">
                   <span class="nav-link active detail-tab">
@@ -472,11 +473,17 @@
                     Current Selection
                   </span>
                 </div>
-                <span class="detail-hint ms-auto">
-                  Click a slice for details
-                </span>
+                <button
+                  class="btn btn-sm btn-icon btn-ghost-secondary detail-close"
+                  id="detailCloseButton"
+                  type="button"
+                  aria-label="关闭 Current Selection"
+                  title="关闭详情"
+                >
+                  <i class="ti ti-x"></i>
+                </button>
               </div>
-              <div class="card-body detail-empty" id="detailEmpty">
+              <div class="card-body detail-empty" id="detailEmpty" hidden>
                 <div class="detail-empty-icon" aria-hidden="true">
                   <i class="ti ti-pointer-search"></i>
                 </div>

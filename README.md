@@ -42,7 +42,8 @@ npm start
 - 使用 `+` / `-`、Range zoom、Overview 或双击事件缩放时间范围
 - 开启 Range zoom 后拖选时间段，快速放大该区间
 - 双击事件放大到对应时间范围
-- 点击事件查看 Node、worker、时间及完整 args
+- 点击事件后才显示 Current Selection，查看 Node、worker、时间及完整 args；
+  点击详情区关闭按钮或按 `Esc` 收起
 - 使用 Worker / Actor / Dataset / Schedule Tabs 切换聚合视角
 - 在 Schedule Tabs 中点击 Actor 轨道右侧箭头，展开或折叠任务生命周期
 - `/` 聚焦搜索，`Enter` 缩放到匹配事件，`f` 恢复完整时间范围
