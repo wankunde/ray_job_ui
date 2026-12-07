@@ -668,7 +668,15 @@ select {
   scrollbar-width: thin;
 }
 
+.timeline-spacer {
+  position: relative;
+  min-width: 100%;
+}
+
 #timelineCanvas {
+  position: sticky;
+  z-index: 1;
+  top: 0;
   width: 100%;
 }
 

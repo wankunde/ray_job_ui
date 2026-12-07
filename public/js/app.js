@@ -5,8 +5,10 @@ import {
   parseTrace,
 } from "./trace-parser.mjs";
 import {
+  buildStageAssignments,
   buildScheduleView,
   deriveStageName,
+  resolveStageName,
 } from "./schedule-model.mjs";
 
 const PROCESS_HEADER_HEIGHT = 44;
@@ -73,6 +75,7 @@ const refs = {
   trackSidebar: document.querySelector("#trackSidebar"),
   trackLabels: document.querySelector("#trackLabels"),
   timelineScroll: document.querySelector("#timelineScroll"),
+  timelineSpacer: document.querySelector("#timelineSpacer"),
   rulerCanvas: document.querySelector("#rulerCanvas"),
   timelineCanvas: document.querySelector("#timelineCanvas"),
   minimapCanvas: document.querySelector("#minimapCanvas"),
@@ -192,6 +195,11 @@ function taskCount(events) {
 function buildAlternativeViews(analysis) {
   const actors = new Map();
   const datasets = new Map();
+  const stageAssignments = buildStageAssignments(analysis.events);
+
+  for (const event of analysis.events) {
+    event.stageName = resolveStageName(event, stageAssignments);
+  }
 
   for (const event of analysis.events) {
     const actorId = event.args?.actor_id
@@ -202,7 +210,7 @@ function buildAlternativeViews(analysis) {
     }
     actors.get(actorId).push(event);
 
-    const stage = deriveStageName(event);
+    const stage = event.stageName;
     if (!datasets.has(stage)) {
       datasets.set(stage, []);
     }
@@ -221,7 +229,7 @@ function buildAlternativeViews(analysis) {
     })
     .map(([actorId, events], index) => {
       const packed = packEvents(events);
-      const stages = [...new Set(events.map(deriveStageName))];
+      const stages = [...new Set(events.map((event) => event.stageName))];
       const nodes = [...new Set(events.map((event) => event.pid))];
       const unassigned = actorId === "__unassigned__";
 
@@ -313,7 +321,7 @@ function buildAlternativeViews(analysis) {
       secondValue: taskCount(analysis.events),
       tabCount: datasetTracks.length,
     },
-    schedule: buildScheduleView(analysis),
+    schedule: buildScheduleView(analysis, { stageAssignments }),
   };
 }
 
@@ -867,16 +875,31 @@ function drawEventLabel(context, event, x, y, width, height, matching) {
 }
 
 function renderTimeline(width, palette) {
-  const contentHeight = state.rows.reduce((total, row) => total + row.height, 0);
+  const totalHeight = state.rows.reduce(
+    (total, row) => total + row.height,
+    0,
+  );
+  const viewportHeight = Math.max(1, refs.timelineScroll.clientHeight);
+  const contentHeight = Math.max(1, totalHeight);
+  refs.timelineSpacer.style.height = `${Math.max(
+    viewportHeight,
+    contentHeight,
+  )}px`;
+  const visibleHeight = Math.min(viewportHeight, contentHeight);
+  const scrollTop = clamp(
+    refs.timelineScroll.scrollTop,
+    0,
+    Math.max(0, contentHeight - visibleHeight),
+  );
   const { context } = prepareCanvas(
     refs.timelineCanvas,
     width,
-    Math.max(1, contentHeight),
+    visibleHeight,
   );
 
   state.hits = [];
   context.fillStyle = palette.canvas;
-  context.fillRect(0, 0, width, Math.max(1, contentHeight));
+  context.fillRect(0, 0, width, visibleHeight);
 
   if (!state.analysis) {
     return;
@@ -901,13 +924,23 @@ function renderTimeline(width, palette) {
     const x = ((tick - state.view.start) / duration) * width;
     context.beginPath();
     context.moveTo(x + 0.5, 0);
-    context.lineTo(x + 0.5, contentHeight);
+    context.lineTo(x + 0.5, visibleHeight);
     context.stroke();
   }
 
-  let y = 0;
+  let y = -scrollTop;
+  let rowIndex = 0;
 
   for (const row of state.rows) {
+    const rowTop = y;
+    const rowBottom = y + row.height;
+
+    if (rowBottom < 0 || rowTop > visibleHeight) {
+      y += row.height;
+      rowIndex += 1;
+      continue;
+    }
+
     if (row.type === "process") {
       context.fillStyle = palette.process;
       context.fillRect(0, y, width, row.height);
@@ -917,11 +950,13 @@ function renderTimeline(width, palette) {
       context.lineTo(width, y + row.height - 0.5);
       context.stroke();
       y += row.height;
+      rowIndex += 1;
       continue;
     }
 
     const hidden = state.hiddenTracks.has(row.track.key);
-    context.fillStyle = y % 44 === 0 ? palette.canvas : palette.alternate;
+    context.fillStyle =
+      rowIndex % 2 === 0 ? palette.canvas : palette.alternate;
     context.fillRect(0, y, width, row.height);
 
     context.strokeStyle = palette.grid;
@@ -1016,6 +1051,7 @@ function renderTimeline(width, palette) {
     }
 
     y += row.height;
+    rowIndex += 1;
   }
 
   if (state.rangeSelection) {
@@ -1041,15 +1077,15 @@ function renderTimeline(width, palette) {
       startX,
       0,
       Math.max(1, endX - startX),
-      contentHeight,
+      visibleHeight,
     );
     context.strokeStyle = palette.selection;
     context.lineWidth = 1;
     context.beginPath();
     context.moveTo(startX + 0.5, 0);
-    context.lineTo(startX + 0.5, contentHeight);
+    context.lineTo(startX + 0.5, visibleHeight);
     context.moveTo(endX - 0.5, 0);
-    context.lineTo(endX - 0.5, contentHeight);
+    context.lineTo(endX - 0.5, visibleHeight);
     context.stroke();
   }
 }
@@ -1149,6 +1185,7 @@ function render() {
 
   if (!state.analysis) {
     createTrackLabels();
+    refs.timelineSpacer.style.height = "1px";
     prepareCanvas(refs.rulerCanvas, 1, 39);
     prepareCanvas(refs.timelineCanvas, 1, 1);
     prepareCanvas(refs.minimapCanvas, 1, 57);
@@ -2076,6 +2113,9 @@ refs.timelineCanvas.addEventListener("dblclick", (event) => {
 
 refs.timelineScroll.addEventListener("scroll", () => {
   refs.trackSidebar.scrollTop = refs.timelineScroll.scrollTop;
+  if (state.analysis) {
+    queueRender();
+  }
 });
 refs.trackSidebar.addEventListener("scroll", () => {
   refs.timelineScroll.scrollTop = refs.trackSidebar.scrollTop;

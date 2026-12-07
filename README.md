@@ -31,6 +31,11 @@ npm start
   `deserialize_arguments`、`execute`、`store_outputs` 等生命周期阶段。
   trace 没有 `block_id` 时只展示 Actor task 顺序，不虚构具体 batch 编号。
 
+无 Actor 的 `_map_task` 会先按 `task_id` 聚合，再从 task envelope 的 category
+区分 `ReadRange`、`Project`、`StreamingRepartition`、`SinkWrite` 等阶段。
+轨道数据使用纵向虚拟化，Canvas 只绘制当前可视区，适合数千条 Worker/Actor
+轨道和数万条事件的大型 trace。
+
 ## 交互
 
 - 滚轮上下浏览轨道，拖拽平移时间轴

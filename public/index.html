@@ -9,6 +9,10 @@
     />
     <title>Ray Job Timeline</title>
     <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23206bc4'/%3E%3Cpath d='M8 10h16M8 16h11M8 22h16' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link
       rel="stylesheet"
       href="vendor/tabler/css/tabler.min.css"
     />
@@ -393,11 +397,13 @@
                     <div id="trackLabels" class="track-labels"></div>
                   </div>
                   <div class="timeline-scroll" id="timelineScroll">
-                    <canvas
-                      id="timelineCanvas"
-                      tabindex="0"
-                      aria-label="Trace event timeline"
-                    ></canvas>
+                    <div class="timeline-spacer" id="timelineSpacer">
+                      <canvas
+                        id="timelineCanvas"
+                        tabindex="0"
+                        aria-label="Trace event timeline"
+                      ></canvas>
+                    </div>
                   </div>
                 </div>
 

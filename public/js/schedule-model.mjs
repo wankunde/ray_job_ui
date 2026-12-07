@@ -19,18 +19,27 @@ function asText(value, fallback = "") {
 }
 
 export function deriveStageName(event) {
+  if (event?.stageName) {
+    return event.stageName;
+  }
+
   const functionName = asText(
     event.args?.func_or_class_name,
     event.name || "",
   );
 
-  if (event.category === "task::ReadRange" || functionName === "_map_task") {
+  if (event.category === "task::ReadRange") {
     return "ReadRange";
   }
 
   const mapBatchMatch = functionName.match(/MapBatches\(([^)]+)\)/);
   if (mapBatchMatch) {
     return `MapBatches(${mapBatchMatch[1]})`;
+  }
+
+  const categoryStage = asText(event.category).match(/^task::([^(:]+)/);
+  if (functionName === "_map_task" && categoryStage) {
+    return categoryStage[1];
   }
 
   return functionName || event.category || "Uncategorized";
@@ -140,6 +149,30 @@ function taskGroups(events) {
       (left, right) => left.start - right.start || left.index - right.index,
     ),
   }));
+}
+
+export function buildStageAssignments(events) {
+  const assignments = new Map();
+
+  for (const group of taskGroups(events)) {
+    const envelope =
+      group.events.find(isEnvelopeEvent) ||
+      group.events.find((event) =>
+        asText(event.args?.func_or_class_name).includes("MapBatches("),
+      ) ||
+      group.events[0];
+    assignments.set(group.taskId, deriveStageName(envelope));
+  }
+
+  return assignments;
+}
+
+export function resolveStageName(event, assignments) {
+  const taskId = asText(event?.args?.task_id);
+  if (taskId && assignments?.has(taskId)) {
+    return assignments.get(taskId);
+  }
+  return deriveStageName(event);
 }
 
 function phaseLabel(phase) {
@@ -277,11 +310,11 @@ function decorateTaskRecords(records, stageName, stageColor, trackLabel) {
   };
 }
 
-function actorEventsByStage(events) {
+function actorEventsByStage(events, stageAssignments) {
   const stages = new Map();
 
   for (const event of events) {
-    const stageName = deriveStageName(event);
+    const stageName = resolveStageName(event, stageAssignments);
     if (!stages.has(stageName)) {
       stages.set(stageName, {
         name: stageName,
@@ -374,8 +407,11 @@ function buildTrack({
   };
 }
 
-export function buildScheduleView(analysis) {
-  const stages = actorEventsByStage(analysis?.events || []);
+export function buildScheduleView(analysis, options = {}) {
+  const events = analysis?.events || [];
+  const stageAssignments =
+    options.stageAssignments || buildStageAssignments(events);
+  const stages = actorEventsByStage(events, stageAssignments);
   const orderedStages = [...stages.values()].sort(
     (left, right) =>
       stageSortTime(left) - stageSortTime(right) ||

@@ -172,6 +172,76 @@ test("keeps unassigned ReadRange tasks in their own track", () => {
   assert.equal(schedule.taskCount, 1);
 });
 
+test("uses the task envelope to separate actorless Ray Data stages", () => {
+  const analysis = parseTrace([
+    event({
+      name: "ray.data._internal.execution.operators.map_operator._map_task",
+      category: "task::Project",
+      start: 100,
+      duration: 50,
+      taskId: "project-1",
+      functionName: "_map_task",
+    }),
+    event({
+      name: "task:execute",
+      category: "task:execute",
+      start: 110,
+      duration: 30,
+      taskId: "project-1",
+      functionName: "_map_task",
+    }),
+    event({
+      name: "ray.data._internal.execution.operators.map_operator._map_task",
+      category: "task::StreamingRepartition",
+      start: 200,
+      duration: 50,
+      taskId: "repartition-1",
+      functionName: "_map_task",
+    }),
+    event({
+      name: "task:execute",
+      category: "task:execute",
+      start: 210,
+      duration: 30,
+      taskId: "repartition-1",
+      functionName: "_map_task",
+    }),
+    event({
+      name: "ray.data._internal.execution.operators.map_operator._map_task",
+      category: "task::SinkWrite",
+      start: 300,
+      duration: 50,
+      taskId: "sink-1",
+      functionName: "_map_task",
+    }),
+    event({
+      name: "task:execute",
+      category: "task:execute",
+      start: 310,
+      duration: 30,
+      taskId: "sink-1",
+      functionName: "_map_task",
+    }),
+  ]);
+  const schedule = buildScheduleView(analysis);
+
+  assert.deepEqual(
+    schedule.groups.map((group) => group.name),
+    ["Project", "StreamingRepartition", "SinkWrite"],
+  );
+  assert.deepEqual(
+    schedule.groups.map((group) => group.tracks[0].workTasks.length),
+    [1, 1, 1],
+  );
+  assert.ok(
+    schedule.groups.every((group) =>
+      group.tracks[0].events.every(
+        (item) => item.scheduleMeta.stageName === group.name,
+      ),
+    ),
+  );
+});
+
 test("represents a task cut off by the trace end as incomplete", () => {
   const analysis = parseTrace([
     event({
