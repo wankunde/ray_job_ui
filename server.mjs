@@ -5,37 +5,11 @@ import { fileURLToPath } from "node:url";
 const currentFile = fileURLToPath(import.meta.url);
 const currentDirectory = path.dirname(currentFile);
 const publicDirectory = path.join(currentDirectory, "public");
-const tablerDirectory = path.join(
-  currentDirectory,
-  "node_modules",
-  "@tabler",
-  "core",
-  "dist",
-);
-const tablerIconsDirectory = path.join(
-  currentDirectory,
-  "node_modules",
-  "@tabler",
-  "icons-webfont",
-  "dist",
-);
 
 export function createApp() {
   const app = express();
 
   app.disable("x-powered-by");
-  app.use(
-    "/vendor/tabler",
-    express.static(tablerDirectory, {
-      maxAge: "1d",
-    }),
-  );
-  app.use(
-    "/vendor/tabler-icons",
-    express.static(tablerIconsDirectory, {
-      maxAge: "1d",
-    }),
-  );
   app.use(
     express.static(publicDirectory, {
       extensions: ["html"],
