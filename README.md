@@ -26,8 +26,9 @@ npm start
 - **Dataset**：由于当前 trace 没有显式 `dataset_id`，从
   `func_or_class_name` 和 `ReadRange` 分类推导逻辑阶段，分别展示
   `MapBatches(FastStage)`、`MapBatches(SlowStage)` 和 `ReadRange`。
-- **Schedule**：按 Ray Data Stage 和 Actor 组织调度泳道。默认展示 Actor
-  task 的 `submit` 总耗时，展开轨道后可查看
+- **Schedule**：按 Ray Data Stage 和 Actor 组织调度泳道。进入页面时所有
+  Stage 默认折叠，每个 Stage 只显示一条汇总轨道；点击 Stage 左侧箭头后才
+  展开 Actor 轨道。展开单个 Actor 后可查看
   `deserialize_arguments`、`execute`、`store_outputs` 等生命周期阶段。
   trace 没有 `block_id` 时只展示 Actor task 顺序，不虚构具体 batch 编号。
   点击顶部 Stage chips 可以多选一个或多个 operator/Stage；点击 `All stages`
@@ -35,8 +36,8 @@ npm start
 
 无 Actor 的 `_map_task` 会先按 `task_id` 聚合，再从 task envelope 的 category
 区分 `ReadRange`、`Project`、`StreamingRepartition`、`SinkWrite` 等阶段。
-轨道数据使用纵向虚拟化，Canvas 只绘制当前可视区，适合数千条 Worker/Actor
-轨道和数万条事件的大型 trace。
+Canvas 和左侧轨道标签都使用纵向虚拟化，只渲染当前可视区，适合数千条
+Worker/Actor 轨道和数万条事件的大型 trace。
 
 ## 交互
 

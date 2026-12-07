@@ -137,6 +137,14 @@ test("builds pipeline stages, actor tracks, and task ordinals", () => {
   assert.ok(
     fastTrack.events.every((item) => item.scheduleMeta.stageName === "MapBatches(FastStage)"),
   );
+  assert.equal(schedule.groups[0].summaryTrack.summary, true);
+  assert.equal(schedule.groups[0].summaryTrack.actorId, null);
+  assert.equal(schedule.groups[0].actorCount, 1);
+  assert.equal(schedule.groups[0].activeActorCount, 1);
+  assert.equal(
+    schedule.groups[0].summaryTrack.events.length,
+    fastTrack.events.length,
+  );
 });
 
 test("keeps unassigned ReadRange tasks in their own track", () => {

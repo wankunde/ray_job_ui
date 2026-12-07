@@ -75,6 +75,7 @@ const refs = {
   trackCount: document.querySelector("#trackCount"),
   trackSidebar: document.querySelector("#trackSidebar"),
   trackLabels: document.querySelector("#trackLabels"),
+  trackLabelViewport: document.querySelector("#trackLabelViewport"),
   timelineScroll: document.querySelector("#timelineScroll"),
   timelineSpacer: document.querySelector("#timelineSpacer"),
   rulerCanvas: document.querySelector("#rulerCanvas"),
@@ -538,6 +539,14 @@ function buildRows() {
     });
 
     if (state.collapsedProcesses.has(process.pid)) {
+      if (state.viewMode === "schedule" && process.summaryTrack) {
+        rows.push({
+          type: "track",
+          process,
+          track: process.summaryTrack,
+          height: process.summaryTrack.height,
+        });
+      }
       continue;
     }
 
@@ -570,12 +579,40 @@ function createIcon(className) {
 }
 
 function createTrackLabels() {
-  refs.trackLabels.replaceChildren();
+  const totalHeight = state.rows.reduce(
+    (total, row) => total + row.height,
+    0,
+  );
+  const viewportHeight = Math.max(1, refs.trackSidebar.clientHeight);
+  const contentHeight = Math.max(totalHeight, viewportHeight);
+  const scrollTop = clamp(
+    refs.trackSidebar.scrollTop,
+    0,
+    Math.max(0, totalHeight - viewportHeight),
+  );
+
+  refs.trackLabels.style.height = `${contentHeight}px`;
+  refs.trackLabelViewport.style.height = `${Math.min(
+    viewportHeight,
+    contentHeight,
+  )}px`;
+  refs.trackLabelViewport.replaceChildren();
+
+  let y = -scrollTop;
 
   for (const row of state.rows) {
+    const rowTop = y;
+    const rowBottom = y + row.height;
+
+    if (rowBottom < 0 || rowTop > viewportHeight) {
+      y += row.height;
+      continue;
+    }
+
     if (row.type === "process") {
       const element = document.createElement("div");
       element.className = "process-label";
+      element.style.top = `${rowTop}px`;
       element.style.height = `${row.height}px`;
 
       const toggle = document.createElement("button");
@@ -611,13 +648,19 @@ function createTrackLabels() {
       setText(pid, row.process.badge ?? row.process.pid);
 
       element.append(toggle, name, pid);
-      refs.trackLabels.append(element);
+      refs.trackLabelViewport.append(element);
+      y += row.height;
       continue;
     }
 
-    const hidden = state.hiddenTracks.has(row.track.key);
+    const summary = row.track.summary === true;
+    const hidden =
+      !summary && state.hiddenTracks.has(row.track.key);
     const element = document.createElement("div");
-    element.className = `track-label${hidden ? " hidden-track" : ""}`;
+    element.className = `track-label${hidden ? " hidden-track" : ""}${
+      summary ? " summary-track-label" : ""
+    }`;
+    element.style.top = `${rowTop}px`;
     element.style.height = `${row.height}px`;
 
     const copy = document.createElement("span");
@@ -641,7 +684,11 @@ function createTrackLabels() {
     copy.append(name, meta);
 
     let expandToggle = null;
-    if (state.viewMode === "schedule" && row.track.expandable) {
+    if (
+      state.viewMode === "schedule" &&
+      !summary &&
+      row.track.expandable
+    ) {
       const expanded = state.expandedScheduleTracks.has(row.track.key);
       expandToggle = document.createElement("button");
       expandToggle.className =
@@ -670,30 +717,49 @@ function createTrackLabels() {
       });
     }
 
-    const toggle = document.createElement("button");
-    toggle.className =
-      "btn btn-sm btn-icon btn-ghost-secondary track-toggle";
-    toggle.type = "button";
-    toggle.replaceChildren(
-      createIcon(hidden ? "ti ti-eye-off" : "ti ti-eye"),
-    );
-    toggle.title = hidden ? "显示轨道" : "隐藏轨道";
-    toggle.setAttribute("aria-label", toggle.title);
-    toggle.addEventListener("click", () => {
-      if (state.hiddenTracks.has(row.track.key)) {
-        state.hiddenTracks.delete(row.track.key);
-      } else {
-        state.hiddenTracks.add(row.track.key);
-      }
-      queueRender(true);
-    });
-
-    if (expandToggle) {
+    if (summary) {
+      element.append(copy);
+    } else if (expandToggle) {
+      const toggle = document.createElement("button");
+      toggle.className =
+        "btn btn-sm btn-icon btn-ghost-secondary track-toggle";
+      toggle.type = "button";
+      toggle.replaceChildren(
+        createIcon(hidden ? "ti ti-eye-off" : "ti ti-eye"),
+      );
+      toggle.title = hidden ? "显示轨道" : "隐藏轨道";
+      toggle.setAttribute("aria-label", toggle.title);
+      toggle.addEventListener("click", () => {
+        if (state.hiddenTracks.has(row.track.key)) {
+          state.hiddenTracks.delete(row.track.key);
+        } else {
+          state.hiddenTracks.add(row.track.key);
+        }
+        queueRender(true);
+      });
       element.append(copy, expandToggle, toggle);
     } else {
+      const toggle = document.createElement("button");
+      toggle.className =
+        "btn btn-sm btn-icon btn-ghost-secondary track-toggle";
+      toggle.type = "button";
+      toggle.replaceChildren(
+        createIcon(hidden ? "ti ti-eye-off" : "ti ti-eye"),
+      );
+      toggle.title = hidden ? "显示轨道" : "隐藏轨道";
+      toggle.setAttribute("aria-label", toggle.title);
+      toggle.addEventListener("click", () => {
+        if (state.hiddenTracks.has(row.track.key)) {
+          state.hiddenTracks.delete(row.track.key);
+        } else {
+          state.hiddenTracks.add(row.track.key);
+        }
+        queueRender(true);
+      });
       element.append(copy, toggle);
     }
-    refs.trackLabels.append(element);
+    refs.trackLabelViewport.append(element);
+    y += row.height;
   }
 }
 
@@ -1811,7 +1877,9 @@ function updateViewChrome() {
       chip.className = "badge schedule-stage-chip";
       chip.classList.toggle("is-active", selected);
       chip.style.setProperty("--schedule-stage-color", stage.color);
-      chip.title = `${stage.name} · ${stage.actorCount} actors · ${
+      chip.title = `${stage.name} · ${stage.actorCount} actors (${
+        stage.activeActorCount
+      } active, ${stage.initOnlyActorCount} init-only) · ${
         stage.taskCount
       } tasks · ${stage.completeTaskCount} complete`;
       chip.dataset.stageName = stage.name;
@@ -1901,7 +1969,11 @@ function setViewMode(mode) {
 
   state.viewMode = mode;
   state.hiddenTracks = new Set();
-  state.collapsedProcesses = new Set();
+  state.collapsedProcesses = new Set(
+    mode === "schedule"
+      ? filteredScheduleView().groups.map((group) => group.pid)
+      : [],
+  );
   state.expandedScheduleTracks = new Set();
   refs.timelineScroll.scrollTop = 0;
   refs.timelineScroll.scrollLeft = 0;
@@ -2168,6 +2240,22 @@ refs.eventTypeFilter.addEventListener("change", () => {
   updateSearchMatches();
   queueRender();
 });
+refs.scheduleStageSummary.addEventListener(
+  "wheel",
+  (event) => {
+    if (
+      event.deltaX !== 0 ||
+      event.deltaY === 0 ||
+      refs.scheduleStageSummary.scrollWidth <=
+        refs.scheduleStageSummary.clientWidth
+    ) {
+      return;
+    }
+    event.preventDefault();
+    refs.scheduleStageSummary.scrollLeft += event.deltaY;
+  },
+  { passive: false },
+);
 refs.viewTabs.forEach((tab) => {
   tab.addEventListener("click", () => setViewMode(tab.dataset.view));
   tab.addEventListener("keydown", (event) => {

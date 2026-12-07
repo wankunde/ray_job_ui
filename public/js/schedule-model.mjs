@@ -407,6 +407,50 @@ function buildTrack({
   };
 }
 
+function buildStageSummaryTrack({
+  tracks,
+  stageName,
+  stageColor,
+  actorCount,
+  activeActorCount,
+  taskCount,
+}) {
+  const events = tracks
+    .flatMap((track) => track.events)
+    .map((event) => ({ ...event, depth: 0 }))
+    .sort(
+      (left, right) =>
+        left.start - right.start ||
+        left.duration - right.duration ||
+        left.index - right.index,
+    );
+
+  const actorSummary =
+    actorCount > 0
+      ? `${actorCount} actors · ${activeActorCount} active · `
+      : "";
+
+  return {
+    key: `schedule:${stageName}:summary`,
+    pid: `schedule:${stageName}`,
+    tid: -1,
+    name: "Stage overview",
+    fullName: `${stageName} · all actors`,
+    description: `${actorSummary}${taskCount} tasks · ${events.length} events`,
+    events,
+    expandedEvents: events,
+    height: 50,
+    expandedHeight: 50,
+    maxDepth: 1,
+    expandable: false,
+    workTasks: tracks.flatMap((track) => track.workTasks),
+    stageName,
+    actorId: null,
+    summary: true,
+    color: stageColor,
+  };
+}
+
 export function buildScheduleView(analysis, options = {}) {
   const events = analysis?.events || [];
   const stageAssignments =
@@ -479,6 +523,12 @@ export function buildScheduleView(analysis, options = {}) {
     const actorWorkTasks = tracks
       .filter((track) => track.actorId)
       .flatMap((track) => track.workTasks);
+    const activeActorCount = tracks.filter(
+      (track) => track.actorId && track.workTasks.length > 0,
+    ).length;
+    const completeTaskCount = workTasks.filter(
+      (task) => task.complete,
+    ).length;
     actorTaskCount += actorWorkTasks.length;
     completeActorTaskCount += actorWorkTasks.filter(
       (task) => task.complete,
@@ -491,13 +541,28 @@ export function buildScheduleView(analysis, options = {}) {
       }`,
       name: stage.name,
       tracks,
+      summaryTrack: buildStageSummaryTrack({
+        tracks,
+        stageName: stage.name,
+        stageColor: color,
+        actorCount: actors.length,
+        activeActorCount,
+        taskCount: workTasks.length,
+      }),
+      actorCount: actors.length,
+      activeActorCount,
+      initOnlyActorCount: actors.length - activeActorCount,
+      taskCount: workTasks.length,
+      completeTaskCount,
     });
     summaries.push({
       name: stage.name,
       color,
       actorCount: actors.length,
+      activeActorCount,
+      initOnlyActorCount: actors.length - activeActorCount,
       taskCount: workTasks.length,
-      completeTaskCount: workTasks.filter((task) => task.complete).length,
+      completeTaskCount,
     });
   });
 
