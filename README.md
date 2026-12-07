@@ -30,6 +30,8 @@ npm start
   task 的 `submit` 总耗时，展开轨道后可查看
   `deserialize_arguments`、`execute`、`store_outputs` 等生命周期阶段。
   trace 没有 `block_id` 时只展示 Actor task 顺序，不虚构具体 batch 编号。
+  点击顶部 Stage chips 可以多选一个或多个 operator/Stage；点击 `All stages`
+  恢复全部轨道。
 
 无 Actor 的 `_map_task` 会先按 `task_id` 聚合，再从 task envelope 的 category
 区分 `ReadRange`、`Project`、`StreamingRepartition`、`SinkWrite` 等阶段。

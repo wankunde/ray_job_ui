@@ -517,3 +517,33 @@ export function buildScheduleView(analysis, options = {}) {
     tabCount: groups.length,
   };
 }
+
+export function filterScheduleViewByStages(scheduleView, stageNames) {
+  const selectedStages = new Set(stageNames || []);
+
+  if (selectedStages.size === 0) {
+    return scheduleView;
+  }
+
+  const groups = scheduleView.groups.filter((group) =>
+    selectedStages.has(group.name),
+  );
+  const actorWorkTasks = groups.flatMap((group) =>
+    group.tracks
+      .filter((track) => track.actorId)
+      .flatMap((track) => track.workTasks),
+  );
+  const actorTasks = actorWorkTasks.length;
+  const completeActorTasks = actorWorkTasks.filter(
+    (task) => task.complete,
+  ).length;
+
+  return {
+    ...scheduleView,
+    groups,
+    actorTasks,
+    completeActorTasks,
+    firstValue: groups.length,
+    secondValue: actorTasks,
+  };
+}

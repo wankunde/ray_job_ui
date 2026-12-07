@@ -8,6 +8,7 @@ import {
   buildStageAssignments,
   buildScheduleView,
   deriveStageName,
+  filterScheduleViewByStages,
   resolveStageName,
 } from "./schedule-model.mjs";
 
@@ -105,6 +106,7 @@ const state = {
   hiddenTracks: new Set(),
   collapsedProcesses: new Set(),
   expandedScheduleTracks: new Set(),
+  selectedScheduleStages: new Set(),
   matchedIds: null,
   rows: [],
   hits: [],
@@ -337,9 +339,16 @@ function activeGroups() {
     return state.alternativeViews.dataset.groups;
   }
   if (state.viewMode === "schedule") {
-    return state.alternativeViews.schedule.groups;
+    return filteredScheduleView().groups;
   }
   return state.analysis.processes;
+}
+
+function filteredScheduleView() {
+  return filterScheduleViewByStages(
+    state.alternativeViews.schedule,
+    state.selectedScheduleStages,
+  );
 }
 
 function showToast(message, isError = false) {
@@ -1753,7 +1762,10 @@ function updateViewChrome() {
     return;
   }
 
-  const activeView = state.alternativeViews[state.viewMode];
+  const activeView =
+    state.viewMode === "schedule"
+      ? filteredScheduleView()
+      : state.alternativeViews[state.viewMode];
   setText(refs.viewHint, activeView.hint);
   setText(refs.summaryNodesLabel, activeView.firstLabel);
   setText(refs.summaryWorkersLabel, activeView.secondLabel);
@@ -1766,14 +1778,51 @@ function updateViewChrome() {
 
   if (state.viewMode === "schedule") {
     refs.scheduleStageSummary.replaceChildren();
+    refs.scheduleStageSummary.classList.toggle(
+      "is-filtered",
+      state.selectedScheduleStages.size > 0,
+    );
+
+    const allChip = document.createElement("button");
+    allChip.type = "button";
+    allChip.className = "badge schedule-stage-chip schedule-stage-all";
+    allChip.classList.toggle(
+      "is-active",
+      state.selectedScheduleStages.size === 0,
+    );
+    allChip.setAttribute(
+      "aria-pressed",
+      String(state.selectedScheduleStages.size === 0),
+    );
+    allChip.title = "显示全部 Stage";
+
+    const allName = document.createElement("strong");
+    setText(allName, "All stages");
+    const allCount = document.createElement("span");
+    setText(allCount, activeView.summaries.length);
+    allChip.append(allName, allCount);
+    allChip.addEventListener("click", clearScheduleStageFilter);
+    refs.scheduleStageSummary.append(allChip);
 
     for (const stage of activeView.summaries) {
-      const chip = document.createElement("span");
+      const selected = state.selectedScheduleStages.has(stage.name);
+      const chip = document.createElement("button");
+      chip.type = "button";
       chip.className = "badge schedule-stage-chip";
+      chip.classList.toggle("is-active", selected);
       chip.style.setProperty("--schedule-stage-color", stage.color);
       chip.title = `${stage.name} · ${stage.actorCount} actors · ${
         stage.taskCount
       } tasks · ${stage.completeTaskCount} complete`;
+      chip.dataset.stageName = stage.name;
+      chip.setAttribute("aria-pressed", String(selected));
+      chip.setAttribute(
+        "aria-label",
+        `${selected ? "取消筛选" : "筛选"} Stage ${stage.name}`,
+      );
+      chip.addEventListener("click", () =>
+        toggleScheduleStage(stage.name),
+      );
 
       const dot = document.createElement("span");
       dot.className = "schedule-stage-dot";
@@ -1795,6 +1844,51 @@ function updateViewChrome() {
       refs.scheduleStageSummary.append(chip);
     }
   }
+}
+
+function selectedEventStageName() {
+  const selected = state.selectedEvent;
+  if (!selected) {
+    return "";
+  }
+  return (
+    selected.scheduleMeta?.stageName ||
+    selected.stageName ||
+    deriveStageName(selected)
+  );
+}
+
+function applyScheduleStageFilter() {
+  if (
+    state.selectedScheduleStages.size > 0 &&
+    state.selectedEvent &&
+    !state.selectedScheduleStages.has(selectedEventStageName())
+  ) {
+    selectEvent(null);
+  }
+
+  refs.timelineScroll.scrollTop = 0;
+  refs.timelineScroll.scrollLeft = 0;
+  refs.trackSidebar.scrollTop = 0;
+  updateViewChrome();
+  queueRender(true);
+}
+
+function toggleScheduleStage(stageName) {
+  if (state.selectedScheduleStages.has(stageName)) {
+    state.selectedScheduleStages.delete(stageName);
+  } else {
+    state.selectedScheduleStages.add(stageName);
+  }
+  applyScheduleStageFilter();
+}
+
+function clearScheduleStageFilter() {
+  if (state.selectedScheduleStages.size === 0) {
+    return;
+  }
+  state.selectedScheduleStages.clear();
+  applyScheduleStageFilter();
 }
 
 function setViewMode(mode) {
@@ -1912,6 +2006,7 @@ function resetTraceUi() {
   state.hiddenTracks = new Set();
   state.collapsedProcesses = new Set();
   state.expandedScheduleTracks = new Set();
+  state.selectedScheduleStages = new Set();
   state.matchedIds = null;
   state.rangeZoomActive = false;
   state.rangeDrag = null;

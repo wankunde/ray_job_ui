@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { parseTrace } from "../public/js/trace-parser.mjs";
-import { buildScheduleView } from "../public/js/schedule-model.mjs";
+import {
+  buildScheduleView,
+  filterScheduleViewByStages,
+} from "../public/js/schedule-model.mjs";
 
 function event({
   name,
@@ -260,4 +263,47 @@ test("represents a task cut off by the trace end as incomplete", () => {
   assert.equal(task.derived, true);
   assert.match(task.displayName, /#1 submit \(incomplete\)/);
   assert.equal(task.scheduleMeta.complete, false);
+});
+
+test("filters schedule groups by one or more selected stages", () => {
+  const analysis = parseTrace([
+    ...actorTask({
+      actorId: "fast-a",
+      taskId: "fast-a-1",
+      start: 100,
+      duration: 50,
+      stage: "FastStage",
+      tid: 0,
+    }),
+    ...actorTask({
+      actorId: "slow-a",
+      taskId: "slow-a-1",
+      start: 200,
+      duration: 90,
+      stage: "SlowStage",
+      tid: 1,
+    }),
+  ]);
+  const schedule = buildScheduleView(analysis);
+  const fastOnly = filterScheduleViewByStages(schedule, [
+    "MapBatches(FastStage)",
+  ]);
+  const both = filterScheduleViewByStages(schedule, [
+    "MapBatches(FastStage)",
+    "MapBatches(SlowStage)",
+  ]);
+
+  assert.deepEqual(
+    fastOnly.groups.map((group) => group.name),
+    ["MapBatches(FastStage)"],
+  );
+  assert.equal(fastOnly.firstValue, 1);
+  assert.equal(fastOnly.actorTasks, 1);
+  assert.equal(fastOnly.secondValue, 1);
+  assert.equal(both.groups.length, 2);
+  assert.equal(both.actorTasks, 2);
+  assert.equal(
+    filterScheduleViewByStages(schedule, []),
+    schedule,
+  );
 });
