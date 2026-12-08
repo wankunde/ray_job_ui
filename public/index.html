@@ -169,6 +169,20 @@
                     type="button"
                     role="tab"
                     aria-selected="false"
+                    data-view="dag"
+                  >
+                    DAG
+                    <span class="badge bg-cyan-lt ms-1" id="dagTabCount">
+                      0
+                    </span>
+                  </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                  <button
+                    class="nav-link view-tab"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
                     data-view="worker"
                   >
                     Worker
@@ -249,7 +263,10 @@
             </header>
 
             <section class="card timeline-card" id="timelineCard">
-              <div class="card-header timeline-toolbar">
+              <div
+                class="card-header timeline-toolbar"
+                id="timelineToolbar"
+              >
                 <div class="toolbar-group">
                   <div class="btn-group btn-group-sm" role="group">
                     <button
@@ -342,7 +359,207 @@
                 </div>
               </section>
 
-              <div class="timeline-frame">
+              <section
+                class="dag-view"
+                id="dagView"
+                aria-label="Ray Data operator DAG"
+                hidden
+              >
+                <div class="dag-toolbar">
+                  <div class="dag-heading">
+                    <h2>
+                      <i class="ti ti-hierarchy-3" aria-hidden="true"></i>
+                      Operator DAG
+                    </h2>
+                    <span class="badge bg-blue-lt" id="dagOperatorCount">
+                      0 operators
+                    </span>
+                    <span
+                      class="badge bg-orange-lt dag-evidence-badge"
+                      id="dagEdgeCount"
+                    >
+                      0 candidate edges
+                    </span>
+                    <span
+                      class="badge bg-red-lt dag-risk-count"
+                      id="dagIncompleteCount"
+                    >
+                      0 incomplete
+                    </span>
+                    <span class="dag-visible-count" id="dagVisibleCount">
+                      0 nodes
+                    </span>
+                  </div>
+
+                  <div class="dag-actions">
+                    <button
+                      class="btn btn-sm btn-outline-secondary"
+                      id="dagRiskButton"
+                      type="button"
+                      aria-pressed="false"
+                    >
+                      <i class="ti ti-filter me-1"></i>
+                      Incomplete only
+                    </button>
+                    <button
+                      class="btn btn-sm btn-outline-secondary"
+                      id="dagClearButton"
+                      type="button"
+                    >
+                      <i class="ti ti-eraser me-1"></i>
+                      Clear selection
+                    </button>
+                    <div
+                      class="btn-group btn-group-sm"
+                      role="group"
+                      aria-label="DAG zoom"
+                    >
+                      <button
+                        class="btn btn-icon btn-outline-secondary"
+                        id="dagZoomOutButton"
+                        type="button"
+                        aria-label="缩小 DAG"
+                        title="缩小 DAG"
+                      >
+                        <i class="ti ti-minus"></i>
+                      </button>
+                      <button
+                        class="btn btn-outline-secondary dag-zoom-level"
+                        id="dagZoomLevel"
+                        type="button"
+                        title="恢复默认缩放"
+                        aria-live="polite"
+                      >
+                        100%
+                      </button>
+                      <button
+                        class="btn btn-icon btn-outline-secondary"
+                        id="dagZoomInButton"
+                        type="button"
+                        aria-label="放大 DAG"
+                        title="放大 DAG"
+                      >
+                        <i class="ti ti-plus"></i>
+                      </button>
+                      <button
+                        class="btn btn-outline-secondary"
+                        id="dagZoomFitButton"
+                        type="button"
+                        title="显示完整 DAG"
+                      >
+                        <i class="ti ti-zoom-scan me-1"></i>
+                        Fit
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="dag-workspace">
+                  <div
+                    class="dag-canvas"
+                    id="dagCanvas"
+                    tabindex="0"
+                    aria-label="可缩放和平移的算子依赖图。滚轮缩放，拖拽空白处平移。"
+                  >
+                    <svg
+                      id="dagSvg"
+                      viewBox="0 0 1000 720"
+                      role="img"
+                      aria-labelledby="dagTitle dagDescription"
+                      preserveAspectRatio="xMidYMid meet"
+                    >
+                      <title id="dagTitle">Ray Data Operator DAG</title>
+                      <desc id="dagDescription">
+                        Top-to-bottom operator graph generated from the current
+                        trace. Connections are candidate topology based on
+                        observed stage order.
+                      </desc>
+                      <defs>
+                        <marker
+                          id="dagArrow"
+                          markerWidth="8"
+                          markerHeight="8"
+                          refX="7"
+                          refY="4"
+                          orient="auto"
+                        >
+                          <path d="M0,0 L8,4 L0,8 Z"></path>
+                        </marker>
+                        <marker
+                          id="dagArrowActive"
+                          markerWidth="9"
+                          markerHeight="9"
+                          refX="8"
+                          refY="4.5"
+                          orient="auto"
+                        >
+                          <path d="M0,0 L9,4.5 L0,9 Z"></path>
+                        </marker>
+                      </defs>
+                      <rect
+                        id="dagBackground"
+                        class="dag-svg-background"
+                        x="0"
+                        y="0"
+                        width="1000"
+                        height="720"
+                      ></rect>
+                      <g id="dagViewport">
+                        <g id="dagEdgeLayer" aria-hidden="true"></g>
+                        <g id="dagNodeLayer"></g>
+                      </g>
+                    </svg>
+                  </div>
+
+                  <aside
+                    class="dag-inspector"
+                    id="dagInspector"
+                    aria-live="polite"
+                    hidden
+                  >
+                    <div class="dag-inspector-header">
+                      <div>
+                        <div class="subheader">Selected operator</div>
+                        <strong>Operator inspector</strong>
+                      </div>
+                      <button
+                        class="btn btn-sm btn-icon btn-ghost-secondary"
+                        id="dagInspectorClose"
+                        type="button"
+                        aria-label="关闭算子详情"
+                      >
+                        <i class="ti ti-x"></i>
+                      </button>
+                    </div>
+                    <div
+                      class="dag-inspector-body"
+                      id="dagInspectorBody"
+                    ></div>
+                  </aside>
+                </div>
+
+                <div class="dag-caption">
+                  <span>
+                    <i class="ti ti-info-circle me-1" aria-hidden="true"></i>
+                    滚轮缩放，拖拽空白处平移；点击算子查看详情并高亮上下游。
+                    INCOMPLETE 表示 task 完成率低于 95%。连接线按 Stage
+                    出现顺序生成，是候选拓扑。
+                  </span>
+                  <div class="dag-legend" aria-label="DAG legend">
+                    <span><i class="dag-legend-node cpu"></i>CPU</span>
+                    <span><i class="dag-legend-node gpu"></i>GPU</span>
+                    <span>
+                      <i class="dag-legend-node cpu selected"></i>Selected CPU
+                    </span>
+                    <span>
+                      <i class="dag-legend-node gpu selected"></i>Selected GPU
+                    </span>
+                    <span><i class="dag-legend-line"></i>Candidate edge</span>
+                  </div>
+                </div>
+              </section>
+
+              <div class="timeline-frame" id="timelineFrame">
                 <div class="ruler-row">
                   <div class="ruler-corner">
                     <span>Tracks</span>

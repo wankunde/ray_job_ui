@@ -12,6 +12,8 @@ import {
   resolveStageName,
   trackHasActivityInRange,
 } from "./schedule-model.mjs";
+import { buildDagModel } from "./dag-model.mjs";
+import { createDagView } from "./dag-view.mjs";
 
 const PROCESS_HEADER_HEIGHT = 44;
 const MIN_ZOOM_DURATION = 10;
@@ -53,6 +55,7 @@ const refs = {
   workerTabCount: document.querySelector("#workerTabCount"),
   datasetTabCount: document.querySelector("#datasetTabCount"),
   scheduleTabCount: document.querySelector("#scheduleTabCount"),
+  dagTabCount: document.querySelector("#dagTabCount"),
   jobStat: document.querySelector("#jobStat"),
   durationStat: document.querySelector("#durationStat"),
   nodeStatLabel: document.querySelector("#nodeStatLabel"),
@@ -70,6 +73,9 @@ const refs = {
   nodeFilterControl: document.querySelector("#nodeFilterControl"),
   nodeFilter: document.querySelector("#nodeFilter"),
   eventTypeFilter: document.querySelector("#eventTypeFilter"),
+  timelineToolbar: document.querySelector("#timelineToolbar"),
+  timelineFrame: document.querySelector("#timelineFrame"),
+  dagView: document.querySelector("#dagView"),
   scheduleGuide: document.querySelector("#scheduleGuide"),
   scheduleStageSummary: document.querySelector("#scheduleStageSummary"),
   trackCount: document.querySelector("#trackCount"),
@@ -95,6 +101,8 @@ const refs = {
   tooltip: document.querySelector("#tooltip"),
   toast: document.querySelector("#toast"),
 };
+
+const dagView = createDagView(refs.dagView);
 
 const state = {
   analysis: null,
@@ -238,6 +246,8 @@ function buildAlternativeViews(analysis) {
       };
     });
 
+  const schedule = buildScheduleView(analysis, { stageAssignments });
+
   return {
     worker: {
       hint: "By Node / worker thread",
@@ -263,7 +273,8 @@ function buildAlternativeViews(analysis) {
       secondValue: taskCount(analysis.events),
       tabCount: datasetTracks.length,
     },
-    schedule: buildScheduleView(analysis, { stageAssignments }),
+    schedule,
+    dag: buildDagModel(analysis, { scheduleView: schedule }),
   };
 }
 
@@ -737,6 +748,14 @@ function updateSearchMatches() {
   setText(refs.searchResult, `${matches.size} matches`);
 }
 
+function updateDagSearchResult() {
+  const visible = dagView.setSearch(refs.searchInput.value);
+  setText(
+    refs.searchResult,
+    `${visible} operator${visible === 1 ? "" : "s"}`,
+  );
+}
+
 function zoomToSearchMatches() {
   if (!state.analysis || !state.matchedIds || state.matchedIds.size === 0) {
     return;
@@ -1200,6 +1219,10 @@ function updateViewLabel() {
 
 function render() {
   state.renderQueued = false;
+
+  if (state.viewMode === "dag") {
+    return;
+  }
 
   if (!state.analysis) {
     createTrackLabels();
@@ -1761,6 +1784,18 @@ function updateViewChrome() {
   });
 
   const workerMode = state.viewMode === "worker";
+  const dagMode = state.viewMode === "dag";
+  refs.searchInput.placeholder = dagMode
+    ? "Search operator, kind, device or metric"
+    : "Search event, category, task or actor";
+  refs.searchInput.setAttribute(
+    "aria-label",
+    dagMode ? "搜索算子、类型、设备或指标" : "搜索事件",
+  );
+  refs.timelineCard.classList.toggle("dag-mode", dagMode);
+  refs.timelineToolbar.hidden = dagMode;
+  refs.timelineFrame.hidden = dagMode;
+  refs.dagView.hidden = !dagMode || !state.analysis;
   refs.nodeFilterControl.hidden = !workerMode;
   refs.nodeFilter.disabled = !state.analysis || !workerMode;
   refs.scheduleGuide.hidden =
@@ -1904,9 +1939,14 @@ function clearScheduleStageFilter() {
 function setViewMode(mode) {
   if (
     !state.analysis ||
-    !["schedule", "worker", "dataset"].includes(mode)
+    !["schedule", "dag", "worker", "dataset"].includes(mode)
   ) {
     return;
+  }
+
+  if (mode === "dag") {
+    selectEvent(null);
+    setRangeZoomActive(false);
   }
 
   state.viewMode = mode;
@@ -1922,6 +1962,11 @@ function setViewMode(mode) {
   refs.trackSidebar.scrollTop = 0;
   refs.nodeFilter.value = "all";
   updateSummary();
+  if (mode === "dag") {
+    updateDagSearchResult();
+  } else {
+    updateSearchMatches();
+  }
   queueRender(true);
 }
 
@@ -1988,6 +2033,7 @@ function updateSummary() {
   setText(refs.workerTabCount, state.alternativeViews.worker.tabCount);
   setText(refs.datasetTabCount, state.alternativeViews.dataset.tabCount);
   setText(refs.scheduleTabCount, state.alternativeViews.schedule.tabCount);
+  setText(refs.dagTabCount, state.alternativeViews.dag.tabCount);
   updateViewChrome();
 
   refs.eventMix.replaceChildren();
@@ -2039,6 +2085,9 @@ function resetTraceUi() {
   refs.minimapCanvas.classList.remove("overview-selecting");
   refs.searchInput.value = "";
   refs.searchResult.replaceChildren();
+  dagView.setSearch("");
+  dagView.setRiskOnly(false);
+  dagView.clearSelection();
   setSearchExpanded(false);
   hideTooltip();
   renderDetails();
@@ -2064,6 +2113,7 @@ async function loadFile(file) {
     const analysis = parseTrace(source, { fileName: file.name });
     state.analysis = analysis;
     state.alternativeViews = buildAlternativeViews(analysis);
+    dagView.setModel(state.alternativeViews.dag);
     state.fileSize = file.size;
     state.view = { start: analysis.start, end: analysis.end };
     resetTraceUi();
@@ -2154,6 +2204,10 @@ refs.emptyUploadButton.addEventListener("click", openFilePicker);
 refs.fileInput.addEventListener("change", handleFileInput);
 
 refs.searchInput.addEventListener("input", () => {
+  if (state.viewMode === "dag") {
+    updateDagSearchResult();
+    return;
+  }
   updateSearchMatches();
   queueRender();
 });
@@ -2168,12 +2222,20 @@ refs.searchInput.addEventListener("blur", () => {
 refs.searchInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter") {
     event.preventDefault();
-    zoomToSearchMatches();
+    if (state.viewMode === "dag") {
+      dagView.fit();
+    } else {
+      zoomToSearchMatches();
+    }
   }
   if (event.key === "Escape") {
     refs.searchInput.value = "";
-    updateSearchMatches();
-    queueRender();
+    if (state.viewMode === "dag") {
+      updateDagSearchResult();
+    } else {
+      updateSearchMatches();
+      queueRender();
+    }
     refs.searchInput.blur();
   }
 });
@@ -2315,7 +2377,11 @@ document.addEventListener("keydown", (event) => {
   }
   if (event.key === "f" && !editing && state.analysis) {
     event.preventDefault();
-    fitView();
+    if (state.viewMode === "dag") {
+      dagView.fit();
+    } else {
+      fitView();
+    }
   }
   if (event.key === "Escape") {
     if (!refs.summaryPopover.hidden) {
@@ -2325,6 +2391,10 @@ document.addEventListener("keydown", (event) => {
     }
     if (state.rangeZoomActive) {
       setRangeZoomActive(false);
+      return;
+    }
+    if (state.viewMode === "dag" && dagView.hasSelection()) {
+      dagView.clearSelection();
       return;
     }
     if (state.selectedId) {

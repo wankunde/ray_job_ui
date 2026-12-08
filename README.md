@@ -24,6 +24,12 @@ npm start
 - **Dataset**：由于当前 trace 没有显式 `dataset_id`，从
   `func_or_class_name` 和 `ReadRange` 分类推导逻辑阶段，分别展示
   `MapBatches(FastStage)`、`MapBatches(SlowStage)` 和 `ReadRange`。
+- **DAG**：从当前 trace 的 Stage 和 task lifecycle 动态生成算子图。节点
+  展示 Task 数、完成率、事件数、平均耗时、P95、最大耗时和观测时间范围；
+  CPU/GPU 使用不同配色，选中算子后高亮上下游并显示 Operator Inspector。
+  当前 trace 不含 `block_id`、`parent_task_id` 或资源类型字段，因此连线
+  按 Stage 首次出现顺序生成候选拓扑，CPU/GPU 归属根据算子名推断，页面会
+  明确标注这些证据边界。
 - **Schedule**：按 Ray Data Stage 和 Actor 组织调度泳道。进入页面时所有
   Stage 默认折叠，每个 Stage 只显示一条汇总轨道；点击 Stage 左侧箭头后才
   展开 Actor 轨道。展开单个 Actor 后可查看
@@ -47,6 +53,8 @@ Worker/Actor 轨道和数万条事件的大型 trace。
 - 点击事件后才显示 Current Selection，查看 Node、worker、时间及完整 args；
   点击详情区关闭按钮或按 `Esc` 收起
 - 使用 Schedule / Worker / Dataset Tabs 切换聚合视角
+- 在 DAG Tab 中使用全局搜索过滤算子，开启 `Incomplete only` 聚焦完成率
+  低于 95% 的 Stage；滚轮缩放、拖拽空白处平移，点击 `Fit` 查看完整图
 - 在 Schedule Tabs 中点击 Actor 轨道右侧箭头，展开或折叠任务生命周期
 - 缩放或拖动时间范围后，Schedule 视图会移除当前窗口内没有活动的
   Actor 轨道；Fit 回完整 trace 后恢复全部 Actor

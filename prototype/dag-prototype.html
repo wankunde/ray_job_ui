@@ -1,0 +1,2492 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ray Data Operator DAG Prototype</title>
+    <style>
+      :root,
+      [data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #06101d;
+        --bg-soft: #09192a;
+        --panel: rgba(9, 24, 40, 0.88);
+        --panel-strong: #0b1d31;
+        --panel-border: rgba(125, 211, 252, 0.16);
+        --text: #eff8ff;
+        --text-muted: #9ab0c5;
+        --text-dim: #60758a;
+        --accent: #38bdf8;
+        --accent-strong: #0ea5e9;
+        --accent-soft: rgba(56, 189, 248, 0.12);
+        --grid: rgba(148, 163, 184, 0.09);
+        --arrow: #54718d;
+        --arrow-active: #7dd3fc;
+        --node-fill: #dff4ff;
+        --node-hover: #c9edff;
+        --node-stroke: #7dd3fc;
+        --node-selected-fill: #075985;
+        --node-selected-stroke: #bae6fd;
+        --node-text: #09283d;
+        --node-muted: #315b74;
+        --node-selected-text: #f0f9ff;
+        --node-selected-muted: #bae6fd;
+        --node-divider: rgba(14, 116, 144, 0.18);
+        --node-selected-divider: rgba(186, 230, 253, 0.25);
+        --node-progress-bg: rgba(14, 116, 144, 0.16);
+        --node-progress: #0284c7;
+        --node-selected-progress-bg: rgba(240, 249, 255, 0.14);
+        --node-selected-progress: #67e8f9;
+        --gpu-node-fill: #e5f8e7;
+        --gpu-node-hover: #d3f1d7;
+        --gpu-node-stroke: #79bf82;
+        --gpu-node-selected-fill: #14532d;
+        --gpu-node-selected-stroke: #86efac;
+        --gpu-node-text: #153c24;
+        --gpu-node-muted: #4c7157;
+        --gpu-node-selected-text: #f0fdf4;
+        --gpu-node-selected-muted: #bbf7d0;
+        --gpu-node-divider: rgba(22, 101, 52, 0.2);
+        --gpu-node-selected-divider: rgba(187, 247, 208, 0.28);
+        --gpu-node-progress-bg: rgba(22, 101, 52, 0.15);
+        --gpu-node-progress: #16a34a;
+        --gpu-node-selected-progress-bg: rgba(240, 253, 244, 0.15);
+        --gpu-node-selected-progress: #86efac;
+        --risk-fill: rgba(251, 146, 60, 0.14);
+        --risk-stroke: #fb923c;
+        --risk-text: #fdba74;
+        --healthy-fill: rgba(45, 212, 191, 0.12);
+        --healthy-stroke: #2dd4bf;
+        --healthy-text: #99f6e4;
+        --shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
+        --mask: #071522;
+        --toolbar-bg: rgba(7, 21, 34, 0.9);
+        --toolbar-border: rgba(125, 211, 252, 0.18);
+        --toolbar-text: #e6f6ff;
+        --toolbar-hover: #102a42;
+      }
+
+      [data-theme="light"] {
+        color-scheme: light;
+        --bg: #edf7fc;
+        --bg-soft: #f5fbfe;
+        --panel: rgba(255, 255, 255, 0.9);
+        --panel-strong: #ffffff;
+        --panel-border: #cfe5f1;
+        --text: #102b3c;
+        --text-muted: #55758a;
+        --text-dim: #839aab;
+        --accent: #0284c7;
+        --accent-strong: #0369a1;
+        --accent-soft: rgba(14, 165, 233, 0.1);
+        --grid: rgba(14, 116, 144, 0.08);
+        --arrow: #86a8bb;
+        --arrow-active: #0284c7;
+        --node-fill: #dff4ff;
+        --node-hover: #c7ecff;
+        --node-stroke: #7dd3fc;
+        --node-selected-fill: #0c6e9b;
+        --node-selected-stroke: #075985;
+        --node-text: #09283d;
+        --node-muted: #315b74;
+        --node-selected-text: #ffffff;
+        --node-selected-muted: #d9f4ff;
+        --node-divider: rgba(14, 116, 144, 0.18);
+        --node-selected-divider: rgba(255, 255, 255, 0.24);
+        --node-progress-bg: rgba(14, 116, 144, 0.14);
+        --node-progress: #0284c7;
+        --node-selected-progress-bg: rgba(255, 255, 255, 0.16);
+        --node-selected-progress: #a5f3fc;
+        --gpu-node-fill: #e9f9eb;
+        --gpu-node-hover: #d6f3da;
+        --gpu-node-stroke: #7bc384;
+        --gpu-node-selected-fill: #166534;
+        --gpu-node-selected-stroke: #4ade80;
+        --gpu-node-text: #153c24;
+        --gpu-node-muted: #4c7157;
+        --gpu-node-selected-text: #ffffff;
+        --gpu-node-selected-muted: #dcfce7;
+        --gpu-node-divider: rgba(22, 101, 52, 0.18);
+        --gpu-node-selected-divider: rgba(255, 255, 255, 0.26);
+        --gpu-node-progress-bg: rgba(22, 101, 52, 0.14);
+        --gpu-node-progress: #15803d;
+        --gpu-node-selected-progress-bg: rgba(255, 255, 255, 0.16);
+        --gpu-node-selected-progress: #bbf7d0;
+        --risk-fill: #fff5eb;
+        --risk-stroke: #f97316;
+        --risk-text: #c2410c;
+        --healthy-fill: #ecfeff;
+        --healthy-stroke: #14b8a6;
+        --healthy-text: #0f766e;
+        --shadow: 0 24px 70px rgba(15, 78, 107, 0.12);
+        --mask: #ffffff;
+        --toolbar-bg: rgba(255, 255, 255, 0.94);
+        --toolbar-border: #cfe5f1;
+        --toolbar-text: #25475d;
+        --toolbar-hover: #f7fcff;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        min-width: 320px;
+        background: var(--bg);
+      }
+
+      body {
+        min-height: 100vh;
+        margin: 0;
+        padding: 24px;
+        background:
+          radial-gradient(circle at 18% -10%, rgba(56, 189, 248, 0.16), transparent 34%),
+          radial-gradient(circle at 92% 4%, rgba(45, 212, 191, 0.08), transparent 28%),
+          var(--bg);
+        color: var(--text);
+        font-family:
+          Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        transition: background-color 180ms ease, color 180ms ease;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      button {
+        color: inherit;
+      }
+
+      .app-shell {
+        width: min(1440px, 100%);
+        margin: 0 auto;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 24px;
+        margin-bottom: 18px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .brand-mark {
+        position: relative;
+        display: grid;
+        width: 46px;
+        height: 46px;
+        flex: 0 0 46px;
+        place-items: center;
+        border: 1px solid rgba(125, 211, 252, 0.38);
+        border-radius: 14px;
+        background: linear-gradient(145deg, rgba(56, 189, 248, 0.25), rgba(14, 116, 144, 0.08));
+        color: var(--accent);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      }
+
+      .brand-mark::after {
+        position: absolute;
+        width: 8px;
+        height: 8px;
+        right: 5px;
+        top: 5px;
+        border-radius: 50%;
+        background: #34d399;
+        box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.12);
+        content: "";
+      }
+
+      .brand-mark svg {
+        width: 24px;
+        height: 24px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(20px, 2vw, 28px);
+        line-height: 1.12;
+        letter-spacing: -0.035em;
+      }
+
+      .subtitle {
+        max-width: 720px;
+        margin: 7px 0 0;
+        color: var(--text-muted);
+        font-size: 13px;
+        line-height: 1.55;
+      }
+
+      .prototype-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin-left: 8px;
+        padding: 4px 9px;
+        border: 1px solid rgba(251, 146, 60, 0.42);
+        border-radius: 999px;
+        background: rgba(251, 146, 60, 0.1);
+        color: var(--risk-text);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        vertical-align: 2px;
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
+      .toolbar button,
+      .control-button,
+      .search-box {
+        border: 1px solid var(--toolbar-border);
+        background: var(--toolbar-bg);
+        color: var(--toolbar-text);
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.08);
+      }
+
+      .toolbar button,
+      .control-button {
+        display: inline-flex;
+        min-height: 38px;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 0 12px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 700;
+        transition:
+          background 160ms ease,
+          border-color 160ms ease,
+          transform 160ms ease;
+      }
+
+      .toolbar button:hover,
+      .control-button:hover {
+        border-color: var(--accent);
+        background: var(--toolbar-hover);
+      }
+
+      .toolbar button:active,
+      .control-button:active {
+        transform: translateY(1px);
+      }
+
+      .toolbar button:focus-visible,
+      .control-button:focus-visible,
+      input:focus-visible,
+      .op-node:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .export-wrap {
+        position: relative;
+      }
+
+      .export-menu {
+        position: absolute;
+        z-index: 20;
+        top: calc(100% + 8px);
+        right: 0;
+        display: none;
+        min-width: 182px;
+        padding: 7px;
+        border: 1px solid var(--panel-border);
+        border-radius: 12px;
+        background: var(--panel-strong);
+        box-shadow: var(--shadow);
+      }
+
+      .export-menu.open {
+        display: grid;
+      }
+
+      .export-menu button {
+        justify-content: space-between;
+        border: 0;
+        box-shadow: none;
+        background: transparent;
+      }
+
+      .export-menu small {
+        color: var(--text-dim);
+        font-size: 9px;
+      }
+
+      .summary-strip {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+
+      .summary-card {
+        min-width: 0;
+        padding: 12px 14px;
+        border: 1px solid var(--panel-border);
+        border-radius: 13px;
+        background: var(--panel);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      }
+
+      .summary-card span {
+        display: block;
+        overflow: hidden;
+        color: var(--text-muted);
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.09em;
+        text-overflow: ellipsis;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .summary-card strong {
+        display: block;
+        margin-top: 5px;
+        overflow: hidden;
+        color: var(--text);
+        font-size: 18px;
+        letter-spacing: -0.025em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .summary-card.risk strong {
+        color: var(--risk-text);
+      }
+
+      .content-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 342px;
+        gap: 14px;
+        align-items: start;
+      }
+
+      .workspace,
+      .inspector {
+        border: 1px solid var(--panel-border);
+        border-radius: 18px;
+        background: var(--panel);
+        box-shadow: var(--shadow);
+      }
+
+      .workspace {
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      .workspace-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--panel-border);
+      }
+
+      .workspace-title {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+      }
+
+      .workspace-title h2 {
+        margin: 0;
+        font-size: 14px;
+        letter-spacing: -0.015em;
+      }
+
+      .count-badge {
+        padding: 3px 7px;
+        border: 1px solid var(--panel-border);
+        border-radius: 999px;
+        color: var(--text-muted);
+        font-size: 9px;
+        font-weight: 800;
+      }
+
+      .candidate-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 8px;
+        border: 1px solid rgba(251, 146, 60, 0.34);
+        border-radius: 999px;
+        background: rgba(251, 146, 60, 0.08);
+        color: var(--risk-text);
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+
+      .candidate-badge::before {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: currentColor;
+        content: "";
+      }
+
+      .workspace-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .search-box {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        width: min(270px, 28vw);
+        height: 36px;
+        padding: 0 10px;
+        border-radius: 10px;
+      }
+
+      .search-box svg {
+        width: 14px;
+        height: 14px;
+        flex: 0 0 14px;
+        color: var(--text-muted);
+      }
+
+      .search-box input {
+        width: 100%;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--text);
+        font-size: 11px;
+      }
+
+      .search-box input::placeholder {
+        color: var(--text-dim);
+      }
+
+      .control-button.active {
+        border-color: var(--risk-stroke);
+        background: var(--risk-fill);
+        color: var(--risk-text);
+      }
+
+      .zoom-group {
+        display: inline-flex;
+        overflow: hidden;
+        border: 1px solid var(--toolbar-border);
+        border-radius: 10px;
+        background: var(--toolbar-bg);
+      }
+
+      .zoom-group button {
+        min-width: 34px;
+        min-height: 36px;
+        padding: 0 9px;
+        border: 0;
+        border-right: 1px solid var(--toolbar-border);
+        border-radius: 0;
+        box-shadow: none;
+        background: transparent;
+      }
+
+      .zoom-group button:last-child {
+        border-right: 0;
+      }
+
+      .zoom-group #zoomLevel {
+        min-width: 52px;
+        color: var(--text-muted);
+        font-size: 10px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .diagram-container {
+        position: relative;
+        height: min(1160px, calc(100vh - 240px));
+        min-height: 560px;
+        overflow: hidden;
+        padding: 16px 18px 12px;
+        cursor: grab;
+        touch-action: none;
+        background:
+          linear-gradient(var(--grid) 1px, transparent 1px),
+          linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+        background-size: 28px 28px;
+      }
+
+      .diagram-container.panning {
+        cursor: grabbing;
+      }
+
+      .diagram-container svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        margin: 0 auto;
+        user-select: none;
+      }
+
+      .diagram-container svg .op-node {
+        cursor: pointer;
+      }
+
+      .svg-bg {
+        fill: transparent;
+      }
+
+      .c-mask {
+        fill: var(--mask);
+      }
+
+      .dag-edge {
+        fill: none;
+        stroke: var(--arrow);
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+        opacity: 0.8;
+        transition:
+          stroke 160ms ease,
+          stroke-width 160ms ease,
+          opacity 160ms ease;
+      }
+
+      .dag-edge.active {
+        stroke: var(--arrow-active);
+        stroke-width: 4;
+        opacity: 1;
+        filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.36));
+      }
+
+      .has-selection .dag-edge:not(.active) {
+        stroke-width: 1.3;
+        opacity: 0.16;
+      }
+
+      .op-node {
+        cursor: pointer;
+        outline: none;
+        transition: opacity 160ms ease;
+      }
+
+      .op-node .op-card {
+        fill: var(--node-fill);
+        stroke: var(--node-stroke);
+        stroke-width: 1.25;
+        transition:
+          fill 160ms ease,
+          stroke 160ms ease,
+          stroke-width 160ms ease,
+          filter 160ms ease;
+      }
+
+      .op-node:hover .op-card {
+        fill: var(--node-hover);
+        stroke-width: 1.8;
+        filter: drop-shadow(0 8px 18px rgba(56, 189, 248, 0.2));
+      }
+
+      .op-node.selected .op-card {
+        fill: var(--node-selected-fill);
+        stroke: var(--node-selected-stroke);
+        stroke-width: 2.2;
+        filter: drop-shadow(0 8px 24px rgba(14, 165, 233, 0.24));
+      }
+
+      .op-node .node-title {
+        fill: var(--node-text);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+
+      .op-node .node-type,
+      .op-node .metric-label {
+        fill: var(--node-muted);
+        font-size: 7.6px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .op-node .metric-value {
+        fill: var(--node-text);
+        font-size: 10.5px;
+        font-weight: 800;
+      }
+
+      .op-node .node-meta {
+        fill: var(--node-muted);
+        font-size: 6.7px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.01em;
+      }
+
+      .op-node .node-divider {
+        stroke: var(--node-divider);
+        stroke-width: 1;
+      }
+
+      .op-node .progress-bg {
+        fill: var(--node-progress-bg);
+      }
+
+      .op-node .progress-value {
+        fill: var(--node-progress);
+      }
+
+      .op-node.selected .node-title,
+      .op-node.selected .metric-value {
+        fill: var(--node-selected-text);
+      }
+
+      .op-node.selected .node-type,
+      .op-node.selected .metric-label,
+      .op-node.selected .node-meta {
+        fill: var(--node-selected-muted);
+      }
+
+      .op-node.selected .node-divider {
+        stroke: var(--node-selected-divider);
+      }
+
+      .op-node.selected .progress-bg {
+        fill: var(--node-selected-progress-bg);
+      }
+
+      .op-node.selected .progress-value {
+        fill: var(--node-selected-progress);
+      }
+
+      .op-node.gpu .op-card {
+        fill: var(--gpu-node-fill);
+        stroke: var(--gpu-node-stroke);
+      }
+
+      .op-node.gpu:hover .op-card {
+        fill: var(--gpu-node-hover);
+        filter: drop-shadow(0 8px 18px rgba(34, 197, 94, 0.22));
+      }
+
+      .op-node.gpu.selected .op-card {
+        fill: var(--gpu-node-selected-fill);
+        stroke: var(--gpu-node-selected-stroke);
+        filter: drop-shadow(0 8px 24px rgba(22, 163, 74, 0.28));
+      }
+
+      .op-node.gpu .node-title,
+      .op-node.gpu .metric-value {
+        fill: var(--gpu-node-text);
+      }
+
+      .op-node.gpu .node-type,
+      .op-node.gpu .metric-label,
+      .op-node.gpu .node-meta {
+        fill: var(--gpu-node-muted);
+      }
+
+      .op-node.gpu .node-divider {
+        stroke: var(--gpu-node-divider);
+      }
+
+      .op-node.gpu .progress-bg {
+        fill: var(--gpu-node-progress-bg);
+      }
+
+      .op-node.gpu .progress-value {
+        fill: var(--gpu-node-progress);
+      }
+
+      .op-node.gpu.selected .node-title,
+      .op-node.gpu.selected .metric-value {
+        fill: var(--gpu-node-selected-text);
+      }
+
+      .op-node.gpu.selected .node-type,
+      .op-node.gpu.selected .metric-label,
+      .op-node.gpu.selected .node-meta {
+        fill: var(--gpu-node-selected-muted);
+      }
+
+      .op-node.gpu.selected .node-divider {
+        stroke: var(--gpu-node-selected-divider);
+      }
+
+      .op-node.gpu.selected .progress-bg {
+        fill: var(--gpu-node-selected-progress-bg);
+      }
+
+      .op-node.gpu.selected .progress-value {
+        fill: var(--gpu-node-selected-progress);
+      }
+
+      .op-node.related:not(.selected) .op-card {
+        stroke-width: 2;
+        filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.2));
+      }
+
+      .op-node.gpu.related:not(.selected) .op-card {
+        filter: drop-shadow(0 0 10px rgba(34, 197, 94, 0.22));
+      }
+
+      .op-node.risk .op-card {
+        stroke: var(--risk-stroke);
+      }
+
+      .op-node.selected.risk .op-card {
+        stroke: #fdba74;
+      }
+
+      .op-node.risk-mark {
+        opacity: 1;
+      }
+
+      .risk-badge-bg {
+        fill: var(--risk-fill);
+        stroke: var(--risk-stroke);
+        stroke-width: 0.8;
+      }
+
+      .op-node.selected .risk-badge-bg {
+        fill: rgba(251, 146, 60, 0.2);
+        stroke: #fdba74;
+      }
+
+      .risk-badge-text {
+        fill: var(--risk-text);
+        font-size: 6.9px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+      }
+
+      .op-node.selected .risk-badge-text {
+        fill: #fed7aa;
+      }
+
+      .has-selection .op-node:not(.related) {
+        opacity: 0.34;
+      }
+
+      .searching .op-node:not(.search-match) {
+        opacity: 0.13;
+      }
+
+      .searching .dag-edge {
+        opacity: 0.08;
+      }
+
+      .diagram-caption {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 16px 12px;
+        border-top: 1px solid var(--panel-border);
+        color: var(--text-muted);
+        font-size: 10px;
+        line-height: 1.5;
+      }
+
+      .diagram-caption strong {
+        color: var(--text);
+      }
+
+      .legend {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+      }
+
+      .legend-node {
+        width: 14px;
+        height: 9px;
+        border: 1px solid var(--node-stroke);
+        border-radius: 3px;
+        background: var(--node-fill);
+      }
+
+      .legend-node.selected {
+        border-color: var(--node-selected-stroke);
+        background: var(--node-selected-fill);
+      }
+
+      .legend-node.gpu {
+        border-color: var(--gpu-node-stroke);
+        background: var(--gpu-node-fill);
+      }
+
+      .legend-node.gpu.selected {
+        border-color: var(--gpu-node-selected-stroke);
+        background: var(--gpu-node-selected-fill);
+      }
+
+      .legend-line {
+        width: 18px;
+        height: 2px;
+        border-radius: 999px;
+        background: var(--arrow);
+      }
+
+      .legend-line.active {
+        height: 4px;
+        background: var(--arrow-active);
+      }
+
+      .inspector {
+        position: sticky;
+        top: 18px;
+        overflow: hidden;
+      }
+
+      .inspector-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--panel-border);
+      }
+
+      .inspector-header h2 {
+        margin: 0;
+        font-size: 13px;
+        letter-spacing: -0.01em;
+      }
+
+      .icon-button {
+        display: inline-grid;
+        width: 30px;
+        height: 30px;
+        place-items: center;
+        border: 1px solid var(--panel-border);
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+      }
+
+      .icon-button:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .inspector-body {
+        padding: 16px;
+      }
+
+      .empty-inspector {
+        display: grid;
+        min-height: 300px;
+        place-items: center;
+        text-align: center;
+      }
+
+      .empty-icon {
+        display: grid;
+        width: 52px;
+        height: 52px;
+        margin: 0 auto 14px;
+        place-items: center;
+        border: 1px dashed var(--panel-border);
+        border-radius: 16px;
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .empty-icon svg {
+        width: 24px;
+        height: 24px;
+      }
+
+      .empty-inspector strong {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 13px;
+      }
+
+      .empty-inspector p {
+        max-width: 230px;
+        margin: 0 auto;
+        color: var(--text-muted);
+        font-size: 11px;
+        line-height: 1.6;
+      }
+
+      .inspector-kicker {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--accent);
+        font-size: 9px;
+        font-weight: 900;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 8px;
+        border: 1px solid var(--healthy-stroke);
+        border-radius: 999px;
+        background: var(--healthy-fill);
+        color: var(--healthy-text);
+        font-size: 9px;
+        font-weight: 800;
+      }
+
+      .status-pill.risk {
+        border-color: var(--risk-stroke);
+        background: var(--risk-fill);
+        color: var(--risk-text);
+      }
+
+      .status-pill::before {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: currentColor;
+        content: "";
+      }
+
+      .inspector-title {
+        margin: 10px 0 4px;
+        color: var(--text);
+        font-size: 18px;
+        line-height: 1.25;
+        letter-spacing: -0.025em;
+        overflow-wrap: anywhere;
+      }
+
+      .inspector-fullname {
+        margin: 0;
+        color: var(--text-muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 10px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+      }
+
+      .metric-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 16px;
+      }
+
+      .metric-tile {
+        padding: 10px;
+        border: 1px solid var(--panel-border);
+        border-radius: 11px;
+        background: var(--bg-soft);
+      }
+
+      .metric-tile span {
+        display: block;
+        color: var(--text-muted);
+        font-size: 8px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .metric-tile strong {
+        display: block;
+        margin-top: 4px;
+        color: var(--text);
+        font-size: 14px;
+      }
+
+      .progress-section {
+        margin-top: 16px;
+        padding: 12px;
+        border: 1px solid var(--panel-border);
+        border-radius: 12px;
+        background: var(--bg-soft);
+      }
+
+      .progress-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 8px;
+        font-size: 10px;
+      }
+
+      .progress-heading span {
+        color: var(--text-muted);
+      }
+
+      .progress-heading strong {
+        color: var(--text);
+      }
+
+      .progress-track {
+        height: 7px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.15);
+      }
+
+      .progress-track > i {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, var(--accent), #2dd4bf);
+      }
+
+      .inspector-section {
+        margin-top: 18px;
+      }
+
+      .inspector-section h3 {
+        margin: 0 0 8px;
+        color: var(--text-muted);
+        font-size: 9px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .path-list {
+        display: grid;
+        gap: 6px;
+      }
+
+      .path-chip {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        padding: 8px 9px;
+        border: 1px solid var(--panel-border);
+        border-radius: 9px;
+        background: var(--bg-soft);
+        font-size: 10px;
+      }
+
+      .path-chip span {
+        flex: 0 0 auto;
+        color: var(--text-dim);
+        font-size: 8px;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+
+      .path-chip strong {
+        overflow: hidden;
+        color: var(--text);
+        font-weight: 700;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .evidence-note {
+        margin-top: 18px;
+        padding: 11px 12px;
+        border-left: 3px solid var(--risk-stroke);
+        border-radius: 4px 10px 10px 4px;
+        background: rgba(251, 146, 60, 0.07);
+        color: var(--text-muted);
+        font-size: 10px;
+        line-height: 1.55;
+      }
+
+      .evidence-note strong {
+        color: var(--risk-text);
+      }
+
+      .hotspots {
+        margin-top: 18px;
+      }
+
+      .hotspot {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--panel-border);
+        font-size: 10px;
+      }
+
+      .hotspot:last-child {
+        border-bottom: 0;
+      }
+
+      .hotspot strong {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .hotspot span {
+        color: var(--risk-text);
+        font-weight: 800;
+      }
+
+      .footer {
+        margin-top: 16px;
+        color: var(--text-dim);
+        font-size: 10px;
+        text-align: center;
+      }
+
+      .toast {
+        position: fixed;
+        z-index: 200;
+        top: 18px;
+        left: 50%;
+        padding: 9px 14px;
+        pointer-events: none;
+        border: 1px solid var(--panel-border);
+        border-radius: 10px;
+        background: var(--panel-strong);
+        color: var(--text);
+        font-size: 11px;
+        opacity: 0;
+        transform: translate(-50%, -8px);
+        transition: opacity 160ms ease, transform 160ms ease;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+
+      @media (max-width: 1100px) {
+        .summary-strip {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .content-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .inspector {
+          position: static;
+        }
+
+        .diagram-container svg {
+          width: 100%;
+          height: 100%;
+        }
+
+        .diagram-container {
+          height: min(980px, calc(100vh - 220px));
+          min-height: 520px;
+        }
+      }
+
+      @media (max-width: 720px) {
+        body {
+          padding: 14px;
+        }
+
+        .topbar,
+        .workspace-toolbar,
+        .diagram-caption {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        .toolbar {
+          justify-content: flex-start;
+        }
+
+        .summary-strip {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .workspace-actions {
+          flex-wrap: wrap;
+        }
+
+        .search-box {
+          width: 100%;
+        }
+
+        .legend {
+          justify-content: flex-start;
+        }
+      }
+
+      @media print {
+        body {
+          padding: 0;
+          background: #fff;
+        }
+
+        .toolbar,
+        .workspace-toolbar,
+        .inspector,
+        .diagram-caption,
+        .footer,
+        .toast {
+          display: none !important;
+        }
+
+        .content-grid {
+          display: block;
+        }
+
+        .workspace {
+          border: 0;
+          box-shadow: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M6 4v5M6 15v5M18 4v5M18 15v5M12 8v8M6 9h6M12 15h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <circle cx="6" cy="12" r="2.2" fill="currentColor"/>
+              <circle cx="18" cy="12" r="2.2" fill="currentColor"/>
+            </svg>
+          </div>
+          <div>
+            <h1>
+              Ray Data Operator DAG
+              <span class="prototype-pill">Prototype</span>
+            </h1>
+            <p class="subtitle">
+              基于 Chrome trace 中 12 个真实 Stage 指标生成的交互原型。当前 trace
+              不含 block_id 或 parent_task_id，因此连接线是候选拓扑，不代表已验证的数据依赖。
+            </p>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <button id="themeButton" type="button" title="切换主题 (T)">
+            <span id="themeIcon" aria-hidden="true">☾</span>
+            <span id="themeLabel">Dark</span>
+          </button>
+          <div class="export-wrap">
+            <button id="exportButton" type="button" aria-haspopup="menu" aria-expanded="false">
+              Export <span aria-hidden="true">⌄</span>
+            </button>
+            <div class="export-menu" id="exportMenu" role="menu">
+              <button type="button" data-action="copy">复制 PNG <small>Clipboard</small></button>
+              <button type="button" data-format="png">下载 PNG <small>4×</small></button>
+              <button type="button" data-format="jpeg">下载 JPEG <small>4×</small></button>
+              <button type="button" data-format="webp">下载 WebP <small>4×</small></button>
+              <button type="button" data-format="svg">下载 SVG <small>Vector</small></button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <section class="summary-strip" aria-label="Trace summary">
+        <div class="summary-card"><span>Job ID</span><strong>10000000</strong></div>
+        <div class="summary-card"><span>Operators</span><strong>12</strong></div>
+        <div class="summary-card"><span>Actors</span><strong>3,052</strong></div>
+        <div class="summary-card"><span>Tasks</span><strong>8,908</strong></div>
+        <div class="summary-card"><span>Events</span><strong>39,514</strong></div>
+        <div class="summary-card risk"><span>Incomplete operators</span><strong>4</strong></div>
+      </section>
+
+      <main class="content-grid">
+        <section class="workspace">
+          <div class="workspace-toolbar">
+            <div class="workspace-title">
+              <h2>Operator DAG</h2>
+              <span class="count-badge" id="visibleCount">12 nodes</span>
+              <span class="candidate-badge">candidate edges</span>
+            </div>
+            <div class="workspace-actions">
+              <label class="search-box">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.8"/>
+                  <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <input id="searchInput" type="search" autocomplete="off" placeholder="搜索算子 / 指标" />
+              </label>
+              <button class="control-button" id="riskButton" type="button" aria-pressed="false">
+                只看未完成算子
+              </button>
+              <button class="control-button" id="clearButton" type="button">
+                清除选择
+              </button>
+              <div class="zoom-group" role="group" aria-label="图谱缩放">
+                <button id="zoomOutButton" type="button" aria-label="缩小图谱" title="缩小图谱">−</button>
+                <button id="zoomLevel" type="button" title="恢复 100%" aria-label="当前缩放比例" aria-live="polite">100%</button>
+                <button id="zoomInButton" type="button" aria-label="放大图谱" title="放大图谱">＋</button>
+                <button id="zoomFitButton" type="button" aria-label="适配图谱" title="适配图谱">Fit</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="diagram-container" id="diagramContainer">
+            <svg id="dagSvg" viewBox="0 0 816 1320" role="img" aria-labelledby="dagTitle dagDesc">
+              <title id="dagTitle">Ray Data Operator DAG Prototype</title>
+              <desc id="dagDesc">Interactive top-to-bottom operator dependency graph with trace metrics.</desc>
+              <defs>
+                <marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                  <path d="M0,0 L8,4 L0,8 Z" fill="var(--arrow)" />
+                </marker>
+                <marker id="arrowheadActive" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+                  <path d="M0,0 L9,4.5 L0,9 Z" fill="var(--arrow-active)" />
+                </marker>
+              </defs>
+              <rect class="svg-bg" x="0" y="0" width="816" height="1320" />
+              <g id="dagViewport">
+                <g id="edgeLayer" aria-hidden="true"></g>
+                <g id="nodeLayer"></g>
+              </g>
+            </svg>
+          </div>
+
+          <div class="diagram-caption">
+            <span><strong>提示：</strong>滚轮缩放，拖拽空白处平移；点击算子聚焦完整上下游路径。INCOMPLETE 表示少于 95% 的 task 生命周期完整结束；CPU/GPU 设备归属为原型配置。</span>
+            <div class="legend">
+              <span class="legend-item"><i class="legend-node cpu"></i>CPU 算子</span>
+              <span class="legend-item"><i class="legend-node gpu"></i>GPU 算子</span>
+              <span class="legend-item"><i class="legend-node selected cpu"></i>CPU 选中</span>
+              <span class="legend-item"><i class="legend-node selected gpu"></i>GPU 选中</span>
+              <span class="legend-item"><i class="legend-line"></i>候选依赖</span>
+              <span class="legend-item"><i class="legend-line active"></i>相关路径</span>
+            </div>
+          </div>
+        </section>
+
+        <aside class="inspector" aria-live="polite">
+          <div class="inspector-header">
+            <h2>Operator Inspector</h2>
+            <button class="icon-button" id="closeInspector" type="button" aria-label="清除选择" title="清除选择">
+              ×
+            </button>
+          </div>
+          <div class="inspector-body" id="inspectorBody"></div>
+        </aside>
+      </main>
+
+      <footer class="footer">
+        Trace 10000000 · 39,514 complete events · 391 Nodes · 3,740 Worker tracks ·
+        Metrics observed locally; DAG topology is illustrative.
+      </footer>
+    </div>
+
+    <script>
+      const operators = [
+        {
+          id: "rename",
+          label: "RenameCastColumns",
+          fullName: "MapBatches(RenameCastColumnsMapper)",
+          kind: "Actor Map",
+          tasks: 1185,
+          complete: 1184,
+          completePct: 99.9,
+          events: 1273,
+          startSec: 8473.7,
+          endSec: 15842.8,
+          avgSec: 0.02,
+          p95Sec: 0.05,
+          maxSec: 1.87
+        },
+        {
+          id: "repartition",
+          label: "StreamingRepartition",
+          fullName: "StreamingRepartition",
+          kind: "Repartition",
+          tasks: 434,
+          complete: 400,
+          completePct: 92.2,
+          events: 434,
+          startSec: 4110.1,
+          endSec: 15226.4,
+          avgSec: 6.37,
+          p95Sec: 10.62,
+          maxSec: 11.49
+        },
+        {
+          id: "transcribe",
+          label: "MossTranscribeDiarize",
+          fullName: "MapBatches(MossTranscribeDiarizeMapper)",
+          kind: "Actor Map",
+          tasks: 1184,
+          complete: 1026,
+          completePct: 86.7,
+          events: 1184,
+          startSec: 0,
+          endSec: 15860.9,
+          avgSec: 326.62,
+          p95Sec: 650.2,
+          maxSec: 1493.99
+        },
+        {
+          id: "embedding",
+          label: "MossEmbeddingCluster",
+          fullName: "MapBatches(MossEmbeddingClusterMapper)",
+          kind: "Actor Map",
+          tasks: 1041,
+          complete: 1033,
+          completePct: 99.2,
+          events: 1043,
+          startSec: 864.1,
+          endSec: 15862.3,
+          avgSec: 19.09,
+          p95Sec: 29.4,
+          maxSec: 52.75
+        },
+        {
+          id: "qwen",
+          label: "MossQwenVerify",
+          fullName: "MapBatches(MossQwenVerifyMapper)",
+          kind: "Actor Map",
+          tasks: 1004,
+          complete: 993,
+          completePct: 98.9,
+          events: 1004,
+          startSec: 292.4,
+          endSec: 15857.5,
+          avgSec: 38.01,
+          p95Sec: 97.17,
+          maxSec: 215.25
+        },
+        {
+          id: "interval",
+          label: "MossIntervalSelector",
+          fullName: "MapBatches(MossIntervalSelectorMapper)",
+          kind: "Actor Map",
+          tasks: 557,
+          complete: 546,
+          completePct: 98,
+          events: 646,
+          startSec: 9430.4,
+          endSec: 15838.2,
+          avgSec: 0.81,
+          p95Sec: 2.37,
+          maxSec: 7.68
+        },
+        {
+          id: "dedup",
+          label: "DedupOp",
+          fullName: "MapBatches(DedupOp)",
+          kind: "Actor Map",
+          tasks: 169,
+          complete: 159,
+          completePct: 94.1,
+          events: 179,
+          startSec: 6978.9,
+          endSec: 15565.2,
+          avgSec: 2.4,
+          p95Sec: 0.01,
+          maxSec: 162.13
+        },
+        {
+          id: "chunkplan",
+          label: "UgcChunkPlan",
+          fullName: "MapBatches(UgcChunkPlanMapper)",
+          kind: "Actor Map",
+          tasks: 153,
+          complete: 153,
+          completePct: 100,
+          events: 228,
+          startSec: 10024.6,
+          endSec: 15605.7,
+          avgSec: 0.01,
+          p95Sec: 0.02,
+          maxSec: 0.04
+        },
+        {
+          id: "ugccid",
+          label: "UgcCidAudio",
+          fullName: "MapBatches(UgcCidAudioMapper)",
+          kind: "Actor Map",
+          tasks: 2471,
+          complete: 2470,
+          completePct: 100,
+          events: 3050,
+          startSec: 9867.5,
+          endSec: 15628.7,
+          avgSec: 4.16,
+          p95Sec: 5.44,
+          maxSec: 10.56
+        },
+        {
+          id: "chunkaudio",
+          label: "ChunkAudioFetch",
+          fullName: "MapBatches(ChunkAudioFetchMapper)",
+          kind: "Actor Map",
+          tasks: 165,
+          complete: 120,
+          completePct: 72.7,
+          events: 336,
+          startSec: 2613.6,
+          endSec: 15759.9,
+          avgSec: 531.44,
+          p95Sec: 1515.47,
+          maxSec: 2097.14
+        },
+        {
+          id: "project",
+          label: "Project",
+          fullName: "Project",
+          kind: "Map",
+          tasks: 522,
+          complete: 522,
+          completePct: 100,
+          events: 522,
+          startSec: 9443.4,
+          endSec: 15835.1,
+          avgSec: 0.01,
+          p95Sec: 0.02,
+          maxSec: 0.21
+        },
+        {
+          id: "sink",
+          label: "SinkWrite",
+          fullName: "SinkWrite",
+          kind: "Sink",
+          tasks: 23,
+          complete: 22,
+          completePct: 95.7,
+          events: 23,
+          startSec: 9596.8,
+          endSec: 15830.1,
+          avgSec: 3.51,
+          p95Sec: 4.47,
+          maxSec: 4.67
+        }
+      ];
+
+      const edges = [
+        ["rename", "repartition"],
+        ["repartition", "transcribe"],
+        ["repartition", "embedding"],
+        ["repartition", "qwen"],
+        ["transcribe", "interval"],
+        ["embedding", "dedup"],
+        ["qwen", "chunkplan"],
+        ["interval", "ugccid"],
+        ["dedup", "ugccid"],
+        ["chunkplan", "ugccid"],
+        ["ugccid", "chunkaudio"],
+        ["chunkaudio", "project"],
+        ["project", "sink"]
+      ];
+
+      const GPU_OPERATOR_IDS = new Set(["transcribe", "embedding", "qwen"]);
+
+      const layout = {
+        rename: { x: 284, y: 28 },
+        repartition: { x: 284, y: 188 },
+        transcribe: { x: 18, y: 348 },
+        embedding: { x: 284, y: 348 },
+        qwen: { x: 550, y: 348 },
+        interval: { x: 18, y: 508 },
+        dedup: { x: 284, y: 508 },
+        chunkplan: { x: 550, y: 508 },
+        ugccid: { x: 284, y: 668 },
+        chunkaudio: { x: 284, y: 828 },
+        project: { x: 284, y: 988 },
+        sink: { x: 284, y: 1148 }
+      };
+
+      const NODE_WIDTH = 248;
+      const NODE_HEIGHT = 132;
+      const VIEWBOX_WIDTH = 816;
+      const VIEWBOX_HEIGHT = 1320;
+      const MIN_ZOOM = 0.6;
+      const MAX_ZOOM = 3.2;
+      const PAN_PADDING = 28;
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const operatorById = new Map(operators.map((operator) => [operator.id, operator]));
+      const incoming = new Map(operators.map((operator) => [operator.id, []]));
+      const outgoing = new Map(operators.map((operator) => [operator.id, []]));
+      const edgeElements = [];
+      const nodeElements = new Map();
+
+      for (const [from, to] of edges) {
+        outgoing.get(from).push(to);
+        incoming.get(to).push(from);
+      }
+
+      const svg = document.querySelector("#dagSvg");
+      const diagramContainer = document.querySelector("#diagramContainer");
+      const dagViewport = document.querySelector("#dagViewport");
+      const edgeLayer = document.querySelector("#edgeLayer");
+      const nodeLayer = document.querySelector("#nodeLayer");
+      const inspectorBody = document.querySelector("#inspectorBody");
+      const searchInput = document.querySelector("#searchInput");
+      const riskButton = document.querySelector("#riskButton");
+      const visibleCount = document.querySelector("#visibleCount");
+      const zoomLevelButton = document.querySelector("#zoomLevel");
+
+      let selectedId = null;
+      let riskOnly = false;
+      let searchQuery = "";
+      let viewportTransform = { scale: 1, x: 0, y: 0 };
+      let panGesture = null;
+
+      function svgElement(tag, attributes = {}) {
+        const element = document.createElementNS(SVG_NS, tag);
+        for (const [name, value] of Object.entries(attributes)) {
+          element.setAttribute(name, String(value));
+        }
+        return element;
+      }
+
+      function formatInteger(value) {
+        return new Intl.NumberFormat("en-US").format(value);
+      }
+
+      function formatSeconds(value) {
+        if (value >= 100) return `${value.toFixed(0)}s`;
+        if (value >= 10) return `${value.toFixed(1)}s`;
+        if (value >= 1) return `${value.toFixed(2)}s`;
+        if (value >= 0.01) return `${value.toFixed(3)}s`;
+        return `${Math.max(1, Math.round(value * 1000))}ms`;
+      }
+
+      function formatTraceTime(value) {
+        const totalSeconds = Math.max(0, Math.round(value));
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        if (hours > 0) return `${hours}h${String(minutes).padStart(2, "0")}m`;
+        if (minutes > 0) return `${minutes}m${String(seconds).padStart(2, "0")}s`;
+        return `${seconds}s`;
+      }
+
+      function formatSpan(start, end) {
+        return `${formatTraceTime(start)} → ${formatTraceTime(end)}`;
+      }
+
+      function isIncomplete(operator) {
+        return operator.completePct < 95;
+      }
+
+      function isGpuOperator(operator) {
+        return GPU_OPERATOR_IDS.has(operator.id);
+      }
+
+      function operatorTypeLabel(operator) {
+        const device = isGpuOperator(operator) ? "GPU" : "CPU";
+        const implementation =
+          operator.kind === "Actor Map"
+            ? "MapBatches · ActorPoolStrategy"
+            : operator.kind;
+        return `${device} · ${implementation}`;
+      }
+
+      function edgePath(fromId, toId) {
+        const from = layout[fromId];
+        const to = layout[toId];
+        const x1 = from.x + NODE_WIDTH / 2;
+        const y1 = from.y + NODE_HEIGHT;
+        const x2 = to.x + NODE_WIDTH / 2;
+        const y2 = to.y;
+
+        if (Math.abs(x1 - x2) < 1) {
+          return `M ${x1} ${y1} L ${x2} ${y2}`;
+        }
+
+        const bendY = y1 + (y2 - y1) * 0.55;
+        return `M ${x1} ${y1} C ${x1} ${bendY}, ${x2} ${bendY}, ${x2} ${y2}`;
+      }
+
+      function renderEdges() {
+        edgeLayer.replaceChildren();
+        edgeElements.length = 0;
+
+        for (const [from, to] of edges) {
+          const path = svgElement("path", {
+            d: edgePath(from, to),
+            class: "dag-edge",
+            "marker-end": "url(#arrowhead)"
+          });
+          path.dataset.from = from;
+          path.dataset.to = to;
+          edgeLayer.append(path);
+          edgeElements.push(path);
+        }
+      }
+
+      function metricText(parent, x, y, label, value) {
+        parent.append(
+          svgElement("text", {
+            x,
+            y,
+            class: "metric-label",
+            "text-anchor": "start"
+          }),
+          svgElement("text", {
+            x,
+            y: y + 17,
+            class: "metric-value",
+            "text-anchor": "start"
+          })
+        );
+        parent.lastChild.textContent = value;
+        parent.children[parent.children.length - 2].textContent = label;
+      }
+
+      function renderNodes() {
+        nodeLayer.replaceChildren();
+        nodeElements.clear();
+
+        for (const operator of operators) {
+          const position = layout[operator.id];
+          const incomplete = isIncomplete(operator);
+          const gpu = isGpuOperator(operator);
+          const group = svgElement("g", {
+            class: `op-node${gpu ? " gpu" : ""}${incomplete ? " risk" : ""}`,
+            tabindex: "0",
+            role: "button",
+            "aria-label": `${gpu ? "GPU" : "CPU"} operator ${operator.label}, ${operator.tasks} tasks, ${operator.completePct}% complete`,
+            "data-device": gpu ? "gpu" : "cpu",
+            "data-id": operator.id
+          });
+
+          group.append(
+            svgElement("rect", {
+              x: position.x,
+              y: position.y,
+              width: NODE_WIDTH,
+              height: NODE_HEIGHT,
+              rx: 12,
+              class: "c-mask"
+            }),
+            svgElement("rect", {
+              x: position.x,
+              y: position.y,
+              width: NODE_WIDTH,
+              height: NODE_HEIGHT,
+              rx: 12,
+              class: "op-card"
+            })
+          );
+
+          const title = svgElement("text", {
+            x: position.x + 14,
+            y: position.y + 21,
+            class: "node-title"
+          });
+          title.textContent = operator.label;
+
+          const type = svgElement("text", {
+            x: position.x + 14,
+            y: position.y + 36,
+            class: "node-type"
+          });
+          type.textContent = operatorTypeLabel(operator);
+
+          const divider = svgElement("line", {
+            x1: position.x + 14,
+            y1: position.y + 44,
+            x2: position.x + NODE_WIDTH - 14,
+            y2: position.y + 44,
+            class: "node-divider"
+          });
+
+          group.append(title, type, divider);
+
+          const metricX = [
+            position.x + 14,
+            position.x + 92,
+            position.x + 170
+          ];
+          metricText(group, metricX[0], position.y + 54, "Tasks", formatInteger(operator.tasks));
+          metricText(group, metricX[1], position.y + 54, "Done", `${operator.completePct}%`);
+          metricText(group, metricX[2], position.y + 54, "Events", formatInteger(operator.events));
+          metricText(group, metricX[0], position.y + 81, "Avg", formatSeconds(operator.avgSec));
+          metricText(group, metricX[1], position.y + 81, "P95", formatSeconds(operator.p95Sec));
+          metricText(group, metricX[2], position.y + 81, "Max", formatSeconds(operator.maxSec));
+
+          group.append(
+            svgElement("rect", {
+              x: position.x + 14,
+              y: position.y + 103,
+              width: NODE_WIDTH - 28,
+              height: 4,
+              rx: 2,
+              class: "progress-bg"
+            }),
+            svgElement("rect", {
+              x: position.x + 14,
+              y: position.y + 103,
+              width: (NODE_WIDTH - 28) * (operator.completePct / 100),
+              height: 4,
+              rx: 2,
+              class: "progress-value"
+            })
+          );
+
+          const span = svgElement("text", {
+            x: position.x + 14,
+            y: position.y + 121,
+            class: "node-meta",
+            "text-anchor": "start"
+          });
+          span.textContent = formatSpan(operator.startSec, operator.endSec);
+
+          const completed = svgElement("text", {
+            x: position.x + NODE_WIDTH - 14,
+            y: position.y + 121,
+            class: "node-meta",
+            "text-anchor": "end"
+          });
+          completed.textContent = `${formatInteger(operator.complete)} / ${formatInteger(operator.tasks)} done`;
+          group.append(span, completed);
+
+          if (incomplete) {
+            const badge = svgElement("g", { class: "risk-mark" });
+            badge.append(
+              svgElement("rect", {
+                x: position.x + NODE_WIDTH - 82,
+                y: position.y + 10,
+                width: 68,
+                height: 16,
+                rx: 8,
+                class: "risk-badge-bg"
+              })
+            );
+            const text = svgElement("text", {
+              x: position.x + NODE_WIDTH - 48,
+              y: position.y + 21,
+              class: "risk-badge-text",
+              "text-anchor": "middle"
+            });
+            text.textContent = "INCOMPLETE";
+            badge.append(text);
+            group.append(badge);
+          }
+
+          group.addEventListener("click", () => selectOperator(operator.id));
+          group.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              selectOperator(operator.id);
+            }
+          });
+
+          nodeLayer.append(group);
+          nodeElements.set(operator.id, group);
+        }
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+
+      function normalizeViewport(next) {
+        const scale = clamp(next.scale, MIN_ZOOM, MAX_ZOOM);
+        if (scale <= 1) {
+          return {
+            scale,
+            x: (VIEWBOX_WIDTH * (1 - scale)) / 2,
+            y: (VIEWBOX_HEIGHT * (1 - scale)) / 2
+          };
+        }
+
+        const minX = VIEWBOX_WIDTH - VIEWBOX_WIDTH * scale - PAN_PADDING;
+        const minY = VIEWBOX_HEIGHT - VIEWBOX_HEIGHT * scale - PAN_PADDING;
+        return {
+          scale,
+          x: clamp(next.x, minX, PAN_PADDING),
+          y: clamp(next.y, minY, PAN_PADDING)
+        };
+      }
+
+      function applyViewportTransform(next, updateLevel = true) {
+        viewportTransform = normalizeViewport(next);
+        dagViewport.setAttribute(
+          "transform",
+          `translate(${viewportTransform.x} ${viewportTransform.y}) scale(${viewportTransform.scale})`
+        );
+        if (updateLevel) {
+          zoomLevelButton.textContent = `${Math.round(viewportTransform.scale * 100)}%`;
+        }
+      }
+
+      function clientPointToSvg(clientX, clientY) {
+        const matrix = svg.getScreenCTM();
+        if (!matrix) return { x: VIEWBOX_WIDTH / 2, y: VIEWBOX_HEIGHT / 2 };
+        const point = svg.createSVGPoint();
+        point.x = clientX;
+        point.y = clientY;
+        return point.matrixTransform(matrix.inverse());
+      }
+
+      function zoomAt(nextScale, anchor) {
+        const scale = clamp(nextScale, MIN_ZOOM, MAX_ZOOM);
+        const ratio = scale / viewportTransform.scale;
+        applyViewportTransform({
+          scale,
+          x: anchor.x - (anchor.x - viewportTransform.x) * ratio,
+          y: anchor.y - (anchor.y - viewportTransform.y) * ratio
+        });
+      }
+
+      function resetViewport() {
+        applyViewportTransform({ scale: 1, x: 0, y: 0 });
+      }
+
+      document.querySelector("#zoomInButton").addEventListener("click", () => {
+        zoomAt(viewportTransform.scale * 1.2, {
+          x: VIEWBOX_WIDTH / 2,
+          y: VIEWBOX_HEIGHT / 2
+        });
+      });
+
+      document.querySelector("#zoomOutButton").addEventListener("click", () => {
+        zoomAt(viewportTransform.scale / 1.2, {
+          x: VIEWBOX_WIDTH / 2,
+          y: VIEWBOX_HEIGHT / 2
+        });
+      });
+
+      document.querySelector("#zoomFitButton").addEventListener("click", resetViewport);
+      zoomLevelButton.addEventListener("click", resetViewport);
+
+      diagramContainer.addEventListener(
+        "wheel",
+        (event) => {
+          event.preventDefault();
+          const normalizedDelta = clamp(event.deltaY, -120, 120);
+          const factor = Math.exp(-normalizedDelta * 0.002);
+          zoomAt(
+            viewportTransform.scale * factor,
+            clientPointToSvg(event.clientX, event.clientY)
+          );
+        },
+        { passive: false }
+      );
+
+      diagramContainer.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || event.target.closest?.(".op-node")) return;
+        event.preventDefault();
+        panGesture = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          originX: viewportTransform.x,
+          originY: viewportTransform.y,
+          moved: false
+        };
+        diagramContainer.setPointerCapture(event.pointerId);
+        diagramContainer.classList.add("panning");
+      });
+
+      diagramContainer.addEventListener("pointermove", (event) => {
+        if (!panGesture || panGesture.pointerId !== event.pointerId) return;
+        const screenScale = svg.getScreenCTM()?.a || 1;
+        const deltaX = (event.clientX - panGesture.startX) / screenScale;
+        const deltaY = (event.clientY - panGesture.startY) / screenScale;
+        panGesture.moved =
+          panGesture.moved || Math.hypot(event.clientX - panGesture.startX, event.clientY - panGesture.startY) > 3;
+        applyViewportTransform({
+          scale: viewportTransform.scale,
+          x: panGesture.originX + deltaX,
+          y: panGesture.originY + deltaY
+        });
+      });
+
+      function endPan(event) {
+        if (!panGesture || (event && panGesture.pointerId !== event.pointerId)) return;
+        if (event && diagramContainer.hasPointerCapture(event.pointerId)) {
+          diagramContainer.releasePointerCapture(event.pointerId);
+        }
+        panGesture = null;
+        diagramContainer.classList.remove("panning");
+      }
+
+      diagramContainer.addEventListener("pointerup", endPan);
+      diagramContainer.addEventListener("pointercancel", endPan);
+
+      diagramContainer.addEventListener("dblclick", (event) => {
+        if (event.target.closest?.(".op-node")) return;
+        event.preventDefault();
+        zoomAt(
+          viewportTransform.scale * 1.35,
+          clientPointToSvg(event.clientX, event.clientY)
+        );
+      });
+
+      function collectRelated(startId, adjacency) {
+        const seen = new Set();
+        const queue = [...adjacency.get(startId)];
+        while (queue.length) {
+          const id = queue.shift();
+          if (seen.has(id)) continue;
+          seen.add(id);
+          queue.push(...adjacency.get(id));
+        }
+        return seen;
+      }
+
+      function updateSelection() {
+        const hasSelection = Boolean(selectedId);
+        svg.classList.toggle("has-selection", hasSelection);
+
+        const upstream = hasSelection ? collectRelated(selectedId, incoming) : new Set();
+        const downstream = hasSelection ? collectRelated(selectedId, outgoing) : new Set();
+        const related = new Set([selectedId, ...upstream, ...downstream].filter(Boolean));
+
+        for (const [id, element] of nodeElements) {
+          element.classList.toggle("selected", id === selectedId);
+          element.classList.toggle("related", related.has(id));
+        }
+
+        for (const edge of edgeElements) {
+          const active =
+            hasSelection &&
+            related.has(edge.dataset.from) &&
+            related.has(edge.dataset.to);
+          edge.classList.toggle("active", active);
+          edge.setAttribute(
+            "marker-end",
+            active ? "url(#arrowheadActive)" : "url(#arrowhead)"
+          );
+        }
+
+        renderInspector(upstream, downstream);
+      }
+
+      function renderInspector(upstream = new Set(), downstream = new Set()) {
+        if (!selectedId) {
+          const hotspots = operators
+            .filter(isIncomplete)
+            .sort((left, right) => left.completePct - right.completePct)
+            .map(
+              (operator) => `
+                <div class="hotspot">
+                  <strong>${operator.label}</strong>
+                  <span>${operator.completePct}% complete</span>
+                </div>
+              `
+            )
+            .join("");
+
+          inspectorBody.innerHTML = `
+            <div class="empty-inspector">
+              <div>
+                <div class="empty-icon">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <path d="M6 4v4m12-4v4M6 16v4m12-4v4M8 8h8M8 16h8M12 8v8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                  </svg>
+                </div>
+                <strong>选择一个算子</strong>
+                <p>点击 DAG 节点查看完整指标、完成状态和上下游路径。</p>
+              </div>
+            </div>
+            <section class="hotspots">
+              <h3>Incomplete hotspots</h3>
+              ${hotspots}
+            </section>
+          `;
+          return;
+        }
+
+        const operator = operatorById.get(selectedId);
+        const incomplete = isIncomplete(operator);
+        const strategyEvidence =
+          operator.kind === "Actor Map"
+            ? `<br><br><strong>ActorPoolStrategy:</strong> 根据 actor_id 和
+               MapWorker(MapBatches(...)) 任务名推断；当前 trace 不包含 min_size / max_size。`
+            : "";
+        const deviceEvidence = `<br><br><strong>Device:</strong> ${
+          isGpuOperator(operator) ? "GPU" : "CPU"
+        }。当前 trace 不含资源类型字段，设备归属来自原型配置。`;
+        const byTraceOrder = (leftId, rightId) =>
+          layout[leftId].y - layout[rightId].y ||
+          layout[leftId].x - layout[rightId].x;
+        const upstreamLabels =
+          upstream.size > 0
+            ? [...upstream]
+                .sort(byTraceOrder)
+                .map((id) => operatorById.get(id).label)
+                .join(" → ")
+            : "Source";
+        const downstreamLabels =
+          downstream.size > 0
+            ? [...downstream]
+                .sort(byTraceOrder)
+                .map((id) => operatorById.get(id).label)
+                .join(" → ")
+            : "Terminal";
+
+        inspectorBody.innerHTML = `
+          <div class="inspector-kicker">
+            ${operatorTypeLabel(operator)}
+            <span class="status-pill ${incomplete ? "risk" : ""}">${incomplete ? "Incomplete" : "Complete"}</span>
+          </div>
+          <h2 class="inspector-title">${operator.label}</h2>
+          <p class="inspector-fullname">${operator.fullName}</p>
+
+          <div class="metric-grid">
+            <div class="metric-tile"><span>Tasks</span><strong>${formatInteger(operator.tasks)}</strong></div>
+            <div class="metric-tile"><span>Average</span><strong>${formatSeconds(operator.avgSec)}</strong></div>
+            <div class="metric-tile"><span>P95</span><strong>${formatSeconds(operator.p95Sec)}</strong></div>
+            <div class="metric-tile"><span>Max</span><strong>${formatSeconds(operator.maxSec)}</strong></div>
+          </div>
+
+          <div class="progress-section">
+            <div class="progress-heading">
+              <span>Task completion</span>
+              <strong>${formatInteger(operator.complete)} / ${formatInteger(operator.tasks)}</strong>
+            </div>
+            <div class="progress-track"><i style="width:${operator.completePct}%"></i></div>
+          </div>
+
+          <section class="inspector-section">
+            <h3>Dependency path</h3>
+            <div class="path-list">
+              <div class="path-chip"><span>Up</span><strong title="${upstreamLabels}">${upstreamLabels}</strong></div>
+              <div class="path-chip"><span>Now</span><strong>${operator.label}</strong></div>
+              <div class="path-chip"><span>Down</span><strong title="${downstreamLabels}">${downstreamLabels}</strong></div>
+            </div>
+          </section>
+
+          <section class="inspector-section">
+            <h3>Observed span</h3>
+            <div class="path-chip"><span>Trace</span><strong>${formatSpan(operator.startSec, operator.endSec)}</strong></div>
+          </section>
+
+          <div class="evidence-note">
+            <strong>Evidence:</strong> 节点指标来自当前 trace 的 task lifecycle；当前文件缺少 block 级依赖，
+            因此高亮连线仅表示原型候选路径。${strategyEvidence}${deviceEvidence}
+          </div>
+        `;
+      }
+
+      function selectOperator(id) {
+        selectedId = selectedId === id ? null : id;
+        updateSelection();
+      }
+
+      function clearSelection() {
+        selectedId = null;
+        updateSelection();
+      }
+
+      function applyFilters() {
+        searchQuery = searchInput.value.trim().toLowerCase();
+        let visible = 0;
+
+        for (const operator of operators) {
+          const matchesSearch =
+            !searchQuery ||
+            [
+              operator.label,
+              operator.fullName,
+              operator.kind,
+              String(operator.tasks)
+            ]
+              .join(" ")
+              .toLowerCase()
+              .includes(searchQuery);
+          const matchesRisk = !riskOnly || isIncomplete(operator);
+          const visibleNode = matchesSearch && matchesRisk;
+
+          if (visibleNode) visible += 1;
+          nodeElements.get(operator.id).classList.toggle("search-match", visibleNode);
+        }
+
+        svg.classList.toggle("searching", Boolean(searchQuery || riskOnly));
+        visibleCount.textContent = `${visible} node${visible === 1 ? "" : "s"}`;
+        riskButton.classList.toggle("active", riskOnly);
+        riskButton.setAttribute("aria-pressed", String(riskOnly));
+      }
+
+      function resolveInitialTheme() {
+        try {
+          const param = new URLSearchParams(window.location.search).get("theme");
+          if (param === "light" || param === "dark") return param;
+          const saved = localStorage.getItem("ray-dag-theme");
+          if (saved === "light" || saved === "dark") return saved;
+        } catch (_) {}
+        return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        document.querySelector("#themeIcon").textContent = theme === "dark" ? "☾" : "☀";
+        document.querySelector("#themeLabel").textContent = theme === "dark" ? "Dark" : "Light";
+        try {
+          localStorage.setItem("ray-dag-theme", theme);
+        } catch (_) {}
+      }
+
+      const themeButton = document.querySelector("#themeButton");
+      themeButton.addEventListener("click", () => {
+        const next =
+          document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+      });
+
+      riskButton.addEventListener("click", () => {
+        riskOnly = !riskOnly;
+        applyFilters();
+      });
+      searchInput.addEventListener("input", applyFilters);
+      document.querySelector("#clearButton").addEventListener("click", clearSelection);
+      document.querySelector("#closeInspector").addEventListener("click", clearSelection);
+      document.addEventListener("keydown", (event) => {
+        const target = event.target;
+        if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+        if (event.key === "Escape") clearSelection();
+        if (event.key.toLowerCase() === "t") themeButton.click();
+        if (event.key.toLowerCase() === "e") toggleExportMenu();
+      });
+
+      function toast(message) {
+        const element = document.createElement("div");
+        element.className = "toast";
+        element.textContent = message;
+        document.body.append(element);
+        requestAnimationFrame(() => element.classList.add("show"));
+        setTimeout(() => {
+          element.classList.remove("show");
+          setTimeout(() => element.remove(), 200);
+        }, 1500);
+      }
+
+      const exportButton = document.querySelector("#exportButton");
+      const exportMenu = document.querySelector("#exportMenu");
+
+      function toggleExportMenu(force) {
+        const open =
+          typeof force === "boolean" ? force : !exportMenu.classList.contains("open");
+        exportMenu.classList.toggle("open", open);
+        exportButton.setAttribute("aria-expanded", String(open));
+      }
+
+      exportButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        toggleExportMenu();
+      });
+      document.addEventListener("click", (event) => {
+        if (!exportMenu.contains(event.target) && event.target !== exportButton) {
+          toggleExportMenu(false);
+        }
+      });
+
+      const themeVariables = [
+        "--bg",
+        "--bg-soft",
+        "--panel",
+        "--panel-strong",
+        "--panel-border",
+        "--text",
+        "--text-muted",
+        "--text-dim",
+        "--accent",
+        "--accent-strong",
+        "--accent-soft",
+        "--grid",
+        "--arrow",
+        "--arrow-active",
+        "--node-fill",
+        "--node-hover",
+        "--node-stroke",
+        "--node-selected-fill",
+        "--node-selected-stroke",
+        "--node-text",
+        "--node-muted",
+        "--node-selected-text",
+        "--node-selected-muted",
+        "--node-divider",
+        "--node-selected-divider",
+        "--node-progress-bg",
+        "--node-progress",
+        "--node-selected-progress-bg",
+        "--node-selected-progress",
+        "--gpu-node-fill",
+        "--gpu-node-hover",
+        "--gpu-node-stroke",
+        "--gpu-node-selected-fill",
+        "--gpu-node-selected-stroke",
+        "--gpu-node-text",
+        "--gpu-node-muted",
+        "--gpu-node-selected-text",
+        "--gpu-node-selected-muted",
+        "--gpu-node-divider",
+        "--gpu-node-selected-divider",
+        "--gpu-node-progress-bg",
+        "--gpu-node-progress",
+        "--gpu-node-selected-progress-bg",
+        "--gpu-node-selected-progress",
+        "--risk-fill",
+        "--risk-stroke",
+        "--risk-text",
+        "--healthy-fill",
+        "--healthy-stroke",
+        "--healthy-text",
+        "--mask"
+      ];
+
+      function resolveThemeVars(theme) {
+        const probe = document.createElement("div");
+        probe.setAttribute("data-theme", theme);
+        probe.style.cssText = "position:absolute;width:0;height:0;visibility:hidden";
+        document.body.append(probe);
+        const styles = getComputedStyle(probe);
+        const values = themeVariables
+          .map((name) => `${name}: ${styles.getPropertyValue(name).trim()};`)
+          .join(" ");
+        probe.remove();
+        return values;
+      }
+
+      function serializeSvg(autoTheme) {
+        const clone = svg.cloneNode(true);
+        clone.setAttribute("xmlns", SVG_NS);
+        clone.setAttribute("width", String(VIEWBOX_WIDTH * 2));
+        clone.setAttribute("height", String(VIEWBOX_HEIGHT * 2));
+        clone.querySelector("#dagViewport")?.removeAttribute("transform");
+        const style = document.createElementNS(SVG_NS, "style");
+        const css = [...document.querySelectorAll("style")]
+          .map((element) => element.textContent)
+          .join("\n");
+        if (autoTheme) {
+          style.textContent = `
+            ${css}
+            :root, svg { ${resolveThemeVars("dark")} }
+            @media (prefers-color-scheme: light) { :root, svg { ${resolveThemeVars("light")} } }
+            svg[data-theme="light"] { ${resolveThemeVars("light")} }
+            svg[data-theme="dark"] { ${resolveThemeVars("dark")} }
+          `;
+        } else {
+          const currentTheme =
+            document.documentElement.getAttribute("data-theme") || "dark";
+          style.textContent = `${css}\n:root, svg { ${resolveThemeVars(currentTheme)} }`;
+        }
+        clone.insertBefore(style, clone.firstChild);
+        return new XMLSerializer().serializeToString(clone);
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = filename;
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      async function rasterize(format) {
+        const source = serializeSvg(false);
+        const sourceBlob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+        const sourceUrl = URL.createObjectURL(sourceBlob);
+        try {
+          const image = await new Promise((resolve, reject) => {
+            const element = new Image();
+            element.onload = () => resolve(element);
+            element.onerror = reject;
+            element.src = sourceUrl;
+          });
+          const scale = 2;
+          const canvas = document.createElement("canvas");
+          canvas.width = VIEWBOX_WIDTH * scale;
+          canvas.height = VIEWBOX_HEIGHT * scale;
+          const context = canvas.getContext("2d");
+          if (format === "jpeg") {
+            context.fillStyle = getComputedStyle(document.body).backgroundColor;
+            context.fillRect(0, 0, canvas.width, canvas.height);
+          }
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          return await new Promise((resolve) =>
+            canvas.toBlob(
+              resolve,
+              format === "jpeg"
+                ? "image/jpeg"
+                : format === "webp"
+                  ? "image/webp"
+                  : "image/png",
+              0.95
+            )
+          );
+        } finally {
+          URL.revokeObjectURL(sourceUrl);
+        }
+      }
+
+      async function exportDiagram(format) {
+        toggleExportMenu(false);
+        if (format === "svg") {
+          downloadBlob(
+            new Blob([serializeSvg(true)], { type: "image/svg+xml;charset=utf-8" }),
+            "ray-data-operator-dag.svg"
+          );
+          toast("SVG downloaded");
+          return;
+        }
+        const blob = await rasterize(format);
+        if (!blob) throw new Error("Unable to render image");
+        downloadBlob(blob, `ray-data-operator-dag.${format}`);
+        toast(`${format.toUpperCase()} downloaded`);
+      }
+
+      async function copyPng() {
+        toggleExportMenu(false);
+        if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
+          throw new Error("Clipboard not supported");
+        }
+        const blob = await rasterize("png");
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        toast("PNG copied to clipboard");
+      }
+
+      exportMenu.addEventListener("click", async (event) => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        try {
+          if (button.dataset.action === "copy") {
+            await copyPng();
+          } else if (button.dataset.format) {
+            await exportDiagram(button.dataset.format);
+          }
+        } catch (error) {
+          console.error(error);
+          toast(error.message || "Export failed");
+        }
+      });
+
+      renderEdges();
+      renderNodes();
+      applyViewportTransform(viewportTransform);
+      applyTheme(resolveInitialTheme());
+      applyFilters();
+      updateSelection();
+    </script>
+  </body>
+</html>
