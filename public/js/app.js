@@ -14,6 +14,7 @@ import {
 } from "./schedule-model.mjs";
 import { buildDagModel } from "./dag-model.mjs";
 import { createDagView } from "./dag-view.mjs";
+import { fetchRayOperatorOrder } from "./ray-data-api.mjs";
 
 const PROCESS_HEADER_HEIGHT = 44;
 const MIN_ZOOM_DURATION = 10;
@@ -129,6 +130,7 @@ const state = {
   rangeZoomActive: false,
   toastTimer: null,
   fileSize: 0,
+  traceRevision: 0,
   renderQueued: false,
 };
 
@@ -204,7 +206,7 @@ function taskCount(events) {
   ).size;
 }
 
-function buildAlternativeViews(analysis) {
+function buildAlternativeViews(analysis, options = {}) {
   const datasets = new Map();
   const stageAssignments = buildStageAssignments(analysis.events);
 
@@ -274,8 +276,48 @@ function buildAlternativeViews(analysis) {
       tabCount: datasetTracks.length,
     },
     schedule,
-    dag: buildDagModel(analysis, { scheduleView: schedule }),
+    dag: buildDagModel(analysis, {
+      scheduleView: schedule,
+      operatorOrder: options.operatorOrder,
+    }),
   };
+}
+
+async function hydrateRayOperatorOrder({
+  analysis,
+  schedule,
+  revision,
+}) {
+  const jobId = analysis.summary.jobId;
+  if (!jobId || jobId === "—") {
+    return;
+  }
+
+  try {
+    const apiOrder = await fetchRayOperatorOrder({
+      jobId,
+      traceStages: schedule.groups.map((group) => group.name),
+    });
+    if (!apiOrder || revision !== state.traceRevision) {
+      return;
+    }
+
+    const dag = buildDagModel(analysis, {
+      scheduleView: schedule,
+      operatorOrder: apiOrder.operatorOrder,
+    });
+    state.alternativeViews = {
+      ...state.alternativeViews,
+      dag,
+    };
+    dagView.setModel(dag);
+    updateSummary();
+    if (state.viewMode === "dag") {
+      updateDagSearchResult();
+    }
+  } catch (error) {
+    console.warn("Ray Dashboard operator order unavailable; using fallback.", error);
+  }
 }
 
 function activeGroups() {
@@ -2109,6 +2151,7 @@ async function loadFile(file) {
   }
 
   try {
+    const revision = ++state.traceRevision;
     const source = await file.text();
     const analysis = parseTrace(source, { fileName: file.name });
     state.analysis = analysis;
@@ -2123,6 +2166,11 @@ async function loadFile(file) {
     refs.timelineCard.classList.add("has-trace");
     setText(refs.searchResult, `${analysis.events.length} events`);
     queueRender(true);
+    void hydrateRayOperatorOrder({
+      analysis,
+      schedule: state.alternativeViews.schedule,
+      revision,
+    });
 
     const warningParts = [];
     if (analysis.unsupportedCount > 0) {

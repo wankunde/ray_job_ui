@@ -91,6 +91,21 @@ function nodeTypeLabel(operator) {
   return `${operator.device.toUpperCase()} · ${implementation}`;
 }
 
+function orderEvidenceText(model) {
+  const evidence = model?.orderEvidence;
+  if (evidence?.kind === "ray-dashboard-api") {
+    return `算子顺序来自 Ray Dashboard /api/data/datasets/${
+      evidence.jobId || "{job_id}"
+    } 的 ${evidence.datasetId || "dataset"}，匹配 ${
+      evidence.matchedStages
+    } / ${evidence.totalApiOperators} 个 API 算子。`;
+  }
+  if (evidence?.kind === "pipeline-profile") {
+    return `算子顺序匹配到已知 pipeline profile「${evidence.profileName}」，共匹配 ${evidence.matchedStages} 个 Stage。`;
+  }
+  return "未识别到 Ray Dashboard 算子顺序或已知 pipeline profile，算子顺序回退为 Stage 首次出现顺序。";
+}
+
 export function createDagView(root) {
   const svg = root.querySelector("#dagSvg");
   const background = root.querySelector("#dagBackground");
@@ -542,7 +557,8 @@ export function createDagView(root) {
     const status = operator.incomplete ? "Incomplete" : "Complete";
     const evidence = [
       "节点指标来自当前 trace 的 task lifecycle。",
-      "连接线按 Stage 首次出现顺序连接相邻算子，是候选拓扑；trace 不含 block_id 或 parent_task_id。",
+      orderEvidenceText(model),
+      "连接线连接逻辑顺序中的相邻算子，是候选拓扑；trace 不含 operator_id、block_id 或 parent_task_id。",
       operator.actorPoolStrategy
         ? "ActorPoolStrategy 由 actor_id 与 MapWorker(MapBatches(...)) 任务名推断，trace 不含 min_size / max_size。"
         : "",
@@ -724,6 +740,12 @@ export function createDagView(root) {
     const total = model?.operatorCount || 0;
     operatorCount.textContent = `${total} operator${total === 1 ? "" : "s"}`;
     edgeCount.textContent = `${model?.edgeCount || 0} candidate edges`;
+    edgeCount.title =
+      model?.orderEvidence?.kind === "ray-dashboard-api"
+        ? `Ray Dashboard order: ${model.orderEvidence.datasetId}`
+        : model?.orderEvidence?.kind === "pipeline-profile"
+          ? `Logical order profile: ${model.orderEvidence.profileName}`
+          : "Fallback order: first observed Stage start";
     incompleteCount.textContent = `${model?.incompleteCount || 0} incomplete`;
     incompleteCount.classList.toggle(
       "is-clear",

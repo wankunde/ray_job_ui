@@ -471,8 +471,8 @@
                       <title id="dagTitle">Ray Data Operator DAG</title>
                       <desc id="dagDescription">
                         Top-to-bottom operator graph generated from the current
-                        trace. Connections are candidate topology based on
-                        observed stage order.
+                        trace. Connections are candidate topology based on Ray
+                        Dashboard operator order when available.
                       </desc>
                       <defs>
                         <marker
@@ -542,8 +542,10 @@
                   <span>
                     <i class="ti ti-info-circle me-1" aria-hidden="true"></i>
                     滚轮缩放，拖拽空白处平移；点击算子查看详情并高亮上下游。
-                    INCOMPLETE 表示 task 完成率低于 95%。连接线按 Stage
-                    出现顺序生成，是候选拓扑。
+                    INCOMPLETE 表示 task 完成率低于 95%。本地服务会优先使用
+                    Ray Dashboard operators 顺序，GitHub Pages 或接口不可用时
+                    回退到已知 pipeline，再回退到 Stage 首次出现顺序；连线仍为
+                    候选拓扑。
                   </span>
                   <div class="dag-legend" aria-label="DAG legend">
                     <span><i class="dag-legend-node cpu"></i>CPU</span>

@@ -1,3 +1,5 @@
+import { orderOperatorStages } from "./operator-order.mjs";
+
 const MICROSECONDS_PER_SECOND = 1_000_000;
 const INCOMPLETE_THRESHOLD = 95;
 const GPU_NAME_PATTERN =
@@ -150,9 +152,13 @@ export function buildDagModel(analysis, options = {}) {
     options.scheduleView?.groups ||
     options.scheduleGroups ||
     [];
-  const nodes = groups
-    .filter((group) => group.taskCount > 0)
-    .map((group, order) => buildNode(group, order, analysis));
+  const eligibleGroups = groups.filter((group) => group.taskCount > 0);
+  const orderResult = orderOperatorStages(eligibleGroups, {
+    operatorOrder: options.operatorOrder,
+  });
+  const nodes = orderResult.groups.map((group, order) =>
+    buildNode(group, order, analysis),
+  );
   const edges = buildDagEdges(nodes);
   const taskCount = nodes.reduce((total, node) => total + node.tasks, 0);
   const completeTaskCount = nodes.reduce(
@@ -171,7 +177,11 @@ export function buildDagModel(analysis, options = {}) {
     completeTaskCount,
     incompleteCount,
     gpuCount,
-    hint: "Observed stage order · candidate topology",
+    orderEvidence: orderResult.evidence,
+    hint:
+      orderResult.evidence.kind === "ray-dashboard-api"
+        ? "Ray Dashboard operator order · candidate topology"
+        : "Logical operator order · candidate topology",
     firstLabel: "Operators",
     firstValue: nodes.length,
     secondLabel: "Tasks",
