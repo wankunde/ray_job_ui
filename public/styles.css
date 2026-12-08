@@ -109,6 +109,101 @@ select {
   gap: 8px;
 }
 
+.ray-import-bar {
+  flex: 0 0 auto;
+  margin-top: 7px;
+  overflow: hidden;
+}
+
+.ray-import-form {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.ray-import-title {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  color: var(--tblr-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ray-url-field {
+  display: flex;
+  height: 32px;
+  min-width: 260px;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid var(--tblr-border-color);
+  border-radius: 7px;
+  background: var(--tblr-bg-surface);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.ray-url-field:focus-within {
+  border-color: color-mix(in srgb, var(--tblr-primary) 45%, transparent);
+  box-shadow: 0 0 0 2px var(--tblr-primary-bg-subtle);
+}
+
+.ray-url-field > i {
+  flex: 0 0 auto;
+  color: var(--tblr-secondary);
+  font-size: 13px;
+}
+
+.ray-url-field .form-control {
+  height: 28px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--trace-mono);
+  font-size: 10px;
+}
+
+.ray-url-field .form-control:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+.ray-import-form .btn {
+  min-height: 30px;
+  flex: 0 0 auto;
+  font-size: 10px;
+}
+
+.ray-import-status {
+  min-width: 120px;
+  max-width: 300px;
+  overflow: hidden;
+  flex: 0 1 auto;
+  color: var(--tblr-secondary);
+  font-size: 9px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ray-import-status.is-error {
+  color: var(--tblr-danger);
+}
+
+.ray-import-status.is-success {
+  color: var(--tblr-success);
+}
+
 .summary-button.active {
   color: var(--tblr-primary);
   border-color: color-mix(in srgb, var(--tblr-primary) 45%, transparent);
@@ -1300,6 +1395,19 @@ body.panel-resizing * {
     font-size: 16px;
   }
 
+  .ray-import-form {
+    flex-wrap: wrap;
+  }
+
+  .ray-url-field {
+    min-width: min(100%, 360px);
+  }
+
+  .ray-import-status {
+    width: 100%;
+    max-width: none;
+  }
+
   .toolbar-group {
     flex-wrap: wrap;
   }
@@ -1337,6 +1445,10 @@ body.panel-resizing * {
   .title-search:focus-within {
     width: min(100%, 440px);
     flex-basis: min(100%, 440px);
+  }
+
+  .ray-import-title {
+    display: none;
   }
 
   .stat-grid {

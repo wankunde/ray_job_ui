@@ -103,7 +103,8 @@
             </section>
 
             <p class="summary-note">
-              Trace 文件仅由浏览器读取，不会上传或写入服务器。
+              上传的 trace 仅由浏览器读取；通过 Ray Job URL 导入时，本地代理会
+              访问已配置的 Ray Dashboard 并返回只读快照。
             </p>
           </div>
         </section>
@@ -261,6 +262,56 @@
                 </button>
               </div>
             </header>
+
+            <section
+              class="card ray-import-bar"
+              id="rayImportBar"
+              aria-label="Ray Job URL import"
+              hidden
+            >
+              <form class="ray-import-form" id="rayImportForm" novalidate>
+                <span class="ray-import-title">
+                  <i class="ti ti-cloud-download" aria-hidden="true"></i>
+                  Ray Job
+                </span>
+                <label class="ray-url-field" for="rayJobUrlInput">
+                  <i class="ti ti-link" aria-hidden="true"></i>
+                  <input
+                    class="form-control"
+                    id="rayJobUrlInput"
+                    type="url"
+                    inputmode="url"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="http://ray.bilibili.co/ray/beatsraycluster-7244883-2276390/#/jobs/25000000"
+                    aria-label="完整的 Ray Job URL"
+                    required
+                  />
+                </label>
+                <button
+                  class="btn btn-sm btn-primary"
+                  id="rayJobLoadButton"
+                  type="submit"
+                >
+                  <i class="ti ti-download me-1"></i>
+                  Load
+                </button>
+                <button
+                  class="btn btn-sm btn-outline-secondary"
+                  id="rayJobRefreshButton"
+                  type="button"
+                  disabled
+                >
+                  <i class="ti ti-refresh me-1"></i>
+                  Refresh
+                </button>
+                <span
+                  class="ray-import-status"
+                  id="rayImportStatus"
+                  aria-live="polite"
+                ></span>
+              </form>
+            </section>
 
             <section class="card timeline-card" id="timelineCard">
               <div

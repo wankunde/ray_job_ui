@@ -14,7 +14,12 @@ import {
 } from "./schedule-model.mjs";
 import { buildDagModel } from "./dag-model.mjs";
 import { createDagView } from "./dag-view.mjs";
-import { fetchRayOperatorOrder } from "./ray-data-api.mjs";
+import {
+  fetchRayOperatorOrder,
+  selectRayOperatorOrder,
+  shouldUseRayDashboardProxy,
+} from "./ray-data-api.mjs";
+import { parseRayJobUrl } from "./ray-job-url.mjs";
 
 const PROCESS_HEADER_HEIGHT = 44;
 const MIN_ZOOM_DURATION = 10;
@@ -29,6 +34,12 @@ const OVERVIEW_TOUCH_DRAG_THRESHOLD = 6;
 
 const refs = {
   pageHeader: document.querySelector(".page-header"),
+  rayImportBar: document.querySelector("#rayImportBar"),
+  rayImportForm: document.querySelector("#rayImportForm"),
+  rayJobUrlInput: document.querySelector("#rayJobUrlInput"),
+  rayJobLoadButton: document.querySelector("#rayJobLoadButton"),
+  rayJobRefreshButton: document.querySelector("#rayJobRefreshButton"),
+  rayImportStatus: document.querySelector("#rayImportStatus"),
   timelinePageContent: document.querySelector(
     ".timeline-page > .container-fluid",
   ),
@@ -131,6 +142,7 @@ const state = {
   toastTimer: null,
   fileSize: 0,
   traceRevision: 0,
+  rayImportUrl: "",
   renderQueued: false,
 };
 
@@ -283,6 +295,37 @@ function buildAlternativeViews(analysis, options = {}) {
   };
 }
 
+function installAnalysis(
+  analysis,
+  {
+    fileSize = 0,
+    operatorOrder = null,
+    alternativeViews = null,
+    preserveView = false,
+  } = {},
+) {
+  const previousViewMode = state.viewMode;
+  state.analysis = analysis;
+  state.alternativeViews =
+    alternativeViews ||
+    buildAlternativeViews(analysis, {
+      operatorOrder,
+    });
+  dagView.setModel(state.alternativeViews.dag);
+  state.fileSize = fileSize;
+  state.view = { start: analysis.start, end: analysis.end };
+  resetTraceUi();
+  if (preserveView) {
+    state.viewMode = previousViewMode;
+  }
+  populateFilters();
+  updateSummary();
+  refs.emptyState.hidden = true;
+  refs.timelineCard.classList.add("has-trace");
+  setText(refs.searchResult, `${analysis.events.length} events`);
+  queueRender(true);
+}
+
 async function hydrateRayOperatorOrder({
   analysis,
   schedule,
@@ -317,6 +360,144 @@ async function hydrateRayOperatorOrder({
     }
   } catch (error) {
     console.warn("Ray Dashboard operator order unavailable; using fallback.", error);
+  }
+}
+
+function setRayImportStatus(message, tone = "") {
+  setText(refs.rayImportStatus, message);
+  refs.rayImportStatus.classList.toggle("is-error", tone === "error");
+  refs.rayImportStatus.classList.toggle("is-success", tone === "success");
+}
+
+function setRayImportBusy(busy) {
+  refs.rayJobUrlInput.readOnly = busy;
+  refs.rayJobLoadButton.disabled = busy;
+  refs.rayJobRefreshButton.disabled = busy || !state.rayImportUrl;
+}
+
+function formatImportTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return new Date().toLocaleTimeString("zh-CN", { hour12: false });
+  }
+  return date.toLocaleTimeString("zh-CN", { hour12: false });
+}
+
+async function importRayJobUrl(rawUrl, { preserveView = false } = {}) {
+  let parsedUrl;
+  try {
+    parsedUrl = parseRayJobUrl(rawUrl);
+  } catch (error) {
+    setRayImportStatus(error.message, "error");
+    showToast(error.message, true);
+    return false;
+  }
+
+  refs.rayJobUrlInput.value = parsedUrl.dashboardUrl;
+  state.rayImportUrl = parsedUrl.dashboardUrl;
+  setRayImportBusy(true);
+  setRayImportStatus(`Loading job ${parsedUrl.jobId}...`);
+
+  try {
+    const response = await fetch("./api/ray/import", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ url: parsedUrl.dashboardUrl }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(
+        payload.error || `Ray snapshot request failed (${response.status})`,
+      );
+    }
+
+    const jobId = payload.jobId || parsedUrl.jobId;
+    const analysis = parseTrace(payload.timeline, {
+      fileName: `ray-job-${jobId}-live.json`,
+    });
+    const alternativeViews = buildAlternativeViews(analysis);
+    const selectedOrder = selectRayOperatorOrder(
+      payload.datasets,
+      alternativeViews.schedule.groups.map((group) => group.name),
+      jobId,
+    );
+
+    if (selectedOrder) {
+      alternativeViews.dag = buildDagModel(analysis, {
+        scheduleView: alternativeViews.schedule,
+        operatorOrder: selectedOrder.operatorOrder,
+      });
+    }
+
+    installAnalysis(analysis, {
+      fileSize: Number(payload.timelineBytes) || 0,
+      alternativeViews,
+      preserveView,
+    });
+    state.rayImportUrl = payload.dashboardUrl || parsedUrl.dashboardUrl;
+    refs.rayJobUrlInput.value = state.rayImportUrl;
+    try {
+      localStorage.setItem("ray-job-ui:last-url", state.rayImportUrl);
+    } catch {
+      // localStorage may be disabled; the URL remains available for this load.
+    }
+
+    const jobState = String(payload.job?.status || "Loaded");
+    setRayImportStatus(
+      `${jobState} · refreshed ${formatImportTime(payload.fetchedAt)}`,
+      "success",
+    );
+    showToast(
+      `Ray Job ${jobId} 已刷新：${analysis.events.length} 个事件，${
+        analysis.summary.processCount
+      } 个 Node。`,
+    );
+    return true;
+  } catch (error) {
+    const message = error.message || "无法加载 Ray Job 快照。";
+    setRayImportStatus(message, "error");
+    showToast(message, true);
+    return false;
+  } finally {
+    setRayImportBusy(false);
+  }
+}
+
+async function initializeRayJobImport() {
+  if (!shouldUseRayDashboardProxy()) {
+    return;
+  }
+
+  refs.rayImportBar.hidden = false;
+  try {
+    const lastUrl = localStorage.getItem("ray-job-ui:last-url");
+    if (lastUrl) {
+      refs.rayJobUrlInput.value = lastUrl;
+    }
+  } catch {
+    // Ignore unavailable localStorage and keep the empty input.
+  }
+
+  try {
+    const response = await fetch("./api/health", {
+      headers: { Accept: "application/json" },
+    });
+    const health = await response.json();
+    if (!response.ok || !health.rayJobUrlImport) {
+      setRayImportStatus(
+        "Proxy disabled · set RAY_DASHBOARD_BASE_URL in .env.local",
+        "error",
+      );
+      refs.rayJobLoadButton.disabled = true;
+      return;
+    }
+    setRayImportStatus("Paste a complete Ray Job URL");
+  } catch {
+    setRayImportStatus("Local Ray proxy unavailable", "error");
+    refs.rayJobLoadButton.disabled = true;
   }
 }
 
@@ -2154,18 +2335,7 @@ async function loadFile(file) {
     const revision = ++state.traceRevision;
     const source = await file.text();
     const analysis = parseTrace(source, { fileName: file.name });
-    state.analysis = analysis;
-    state.alternativeViews = buildAlternativeViews(analysis);
-    dagView.setModel(state.alternativeViews.dag);
-    state.fileSize = file.size;
-    state.view = { start: analysis.start, end: analysis.end };
-    resetTraceUi();
-    populateFilters();
-    updateSummary();
-    refs.emptyState.hidden = true;
-    refs.timelineCard.classList.add("has-trace");
-    setText(refs.searchResult, `${analysis.events.length} events`);
-    queueRender(true);
+    installAnalysis(analysis, { fileSize: file.size });
     void hydrateRayOperatorOrder({
       analysis,
       schedule: state.alternativeViews.schedule,
@@ -2250,6 +2420,16 @@ document.addEventListener("drop", (event) => {
 refs.headerUploadButton.addEventListener("click", openFilePicker);
 refs.emptyUploadButton.addEventListener("click", openFilePicker);
 refs.fileInput.addEventListener("change", handleFileInput);
+refs.rayImportForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void importRayJobUrl(refs.rayJobUrlInput.value);
+});
+refs.rayJobRefreshButton.addEventListener("click", () => {
+  if (!state.rayImportUrl) {
+    return;
+  }
+  void importRayJobUrl(state.rayImportUrl, { preserveView: true });
+});
 
 refs.searchInput.addEventListener("input", () => {
   if (state.viewMode === "dag") {
@@ -2457,4 +2637,5 @@ resizeObserver.observe(refs.minimapCanvas.parentElement);
 window.addEventListener("resize", clampDetailPanelHeight);
 populateFilters();
 render();
+void initializeRayJobImport();
 window.requestAnimationFrame(clampDetailPanelHeight);

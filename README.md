@@ -49,6 +49,29 @@ RAY_DASHBOARD_BASE_URL=http://ray.bilibili.co/ray/beatsraycluster-7244883-227639
 `RAY_DASHBOARD_BASE_URL`，页面仍会启动，但代理关闭，DAG 使用静态
 profile fallback。
 
+### 从 Ray Job URL 导入
+
+本地代理启用后，页面顶部会显示 Ray Job URL 输入框。必须粘贴完整 URL：
+
+```text
+http://ray.bilibili.co/ray/beatsraycluster-7244883-2276390/#/jobs/25000000
+```
+
+点击 `Load` 后，Node 服务会并行读取：
+
+- `/api/v0/tasks/timeline?job_id={job_id}`
+- `/api/jobs/{job_id}`
+- `/api/data/datasets/{job_id}`
+
+Timeline、Schedule 和 DAG 会直接使用该快照渲染，DAG 优先采用 datasets
+接口返回的真实 operator 顺序。点击 `Refresh` 会重新拉取完整快照并更新页面，
+不会自动高频轮询。完整 timeline 当前约 16 MB，`RAY_TIMELINE_TIMEOUT_MS`
+默认是 60 秒。
+
+代理只接受与 `RAY_DASHBOARD_BASE_URL` 相同 Dashboard 路径的完整 Job URL，
+避免把本地服务变成任意 URL 代理。GitHub Pages 不显示该输入框，继续使用上传
+trace 的静态模式。
+
 支持顶层事件数组和 `{ "traceEvents": [...] }` 两种文件结构。当前 Timeline
 会绘制 `X` complete-slice 事件，并读取 `M` 中的 `process_name` 与
 `thread_name` 元数据。
