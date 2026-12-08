@@ -2,3 +2,6 @@ node_modules/
 .playwright-mcp/
 timeline-test.json
 .DS_Store
+.env.local
+.ray-job-ui.pid
+logs/

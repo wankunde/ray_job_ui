@@ -20,6 +20,35 @@ RAY_DASHBOARD_BASE_URL=http://ray-dashboard.example.com/ray/cluster-id npm start
 trace，并使用内置 pipeline profile 或 Stage 时间作为 fallback。
 GitHub Pages 不上传 Node 服务，固定跳过代理并保持静态演示模式。
 
+### 本地后台启动
+
+UI 和 Ray Dashboard 代理运行在同一个 Node 进程中。先创建本地配置：
+
+```bash
+cp .env.example .env.local
+```
+
+编辑 `.env.local`，至少把 `RAY_DASHBOARD_BASE_URL` 改成实际 Ray Dashboard
+页面根路径，例如：
+
+```dotenv
+HOST=127.0.0.1
+PORT=3000
+RAY_DASHBOARD_BASE_URL=http://ray.bilibili.co/ray/beatsraycluster-7244883-2276390
+```
+
+然后启动和停止：
+
+```bash
+./start.sh
+./stop.sh
+```
+
+`start.sh` 会自动检查依赖、端口、PID 和健康状态，后台日志写入
+`logs/ray-job-ui.log`，PID 写入 `.ray-job-ui.pid`。如果不配置
+`RAY_DASHBOARD_BASE_URL`，页面仍会启动，但代理关闭，DAG 使用静态
+profile fallback。
+
 支持顶层事件数组和 `{ "traceEvents": [...] }` 两种文件结构。当前 Timeline
 会绘制 `X` complete-slice 事件，并读取 `M` 中的 `process_name` 与
 `thread_name` 元数据。
